@@ -48,7 +48,7 @@ if a number in these docs differs from `fail_under`.
 | Live Azurite | same workflow, `pytest tests/integration -m azurite` (once, in the `sqlite` job) | Yes | `BlobCheckpointStore` against the Azurite emulator | A real Azure Storage account |
 | Functions host smoke | `ci-test.yml` job *Functions host smoke*: `func start` on `tests/host_smoke/` with Azurite | Yes | The poll trigger executes inside the real Functions host | Real Azure, and it does not run `tests/e2e/host/` |
 | Local host e2e | `tests/e2e/host/` (`host_e2e` marker) | **No workflow runs it**; opt-in | Binding endpoints of `examples/e2e_app/` against your own host and database | Anything in CI |
-| Azure e2e | `e2e-azure.yml` (manual dispatch, weekly, and as the `azure-e2e` gate of `publish-pypi.yml`): deploys with Bicep and runs `tests/e2e -m azure_e2e` | Only with Azure OIDC secrets: without them the workflow skips the e2e job with a warning and fails closed for release certification | The package on a real deployed Function App | Nothing from the mock-based unit lane |
+| Azure e2e | `e2e-azure.yml` (manual dispatch, weekly, and as the `azure-e2e` gate of `publish.yml`): deploys with Bicep and runs `tests/e2e -m azure_e2e` | Only with Azure OIDC secrets: without them the workflow skips the e2e job with a warning and fails closed for release certification | The package on a real deployed Function App | Nothing from the mock-based unit lane |
 
 A mock-based or local test never proves a deployment; only the Azure e2e lane exercises real
 Azure.
@@ -198,7 +198,7 @@ or the workflow itself. Matrix by database (Azurite starts only in the `sqlite` 
 ### Azure E2E (`e2e-azure.yml`)
 
 Runs on manual dispatch, a weekly schedule, and as the `azure-e2e` gate called by
-`publish-pypi.yml` on release tags. Deploys a Function App via Bicep and runs
+`publish.yml` on release tags. Deploys a Function App via Bicep and runs
 `tests/e2e -m azure_e2e` against it. It needs Azure OIDC secrets.
 
 ## Writing Tests
