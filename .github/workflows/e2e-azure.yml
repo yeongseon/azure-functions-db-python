@@ -3,7 +3,7 @@ name: e2e-azure
 # Azure Release Certification: deploys to real Azure, runs the live e2e suite,
 # and records an azure-cert artifact for the exact commit + version.
 #
-# It runs as a GATE INSIDE publish-pypi.yml (workflow_call), so certification
+# It runs as a GATE INSIDE publish.yml (workflow_call), so certification
 # always covers the exact commit being published and no cross-run matching is
 # needed. workflow_dispatch is kept for standalone verification and debugging.
 on:
@@ -201,7 +201,7 @@ jobs:
           pip install requests pytest pytest-html build
 
       - name: Resolve candidate wheel
-        # When this workflow runs as the azure-e2e gate inside publish-pypi.yml
+        # When this workflow runs as the azure-e2e gate inside publish.yml
         # (workflow_call), the parent `build` job already produced and uploaded
         # the exact candidate wheel in this same run -- download it so the
         # deployed app installs that identical artifact instead of whatever
@@ -261,7 +261,7 @@ jobs:
 
       - name: Record certification
         # Produce the SHA+version-matched certification record that
-        # audit trail of the azure-e2e gate in publish-pypi.yml. Mirrors the
+        # audit trail of the azure-e2e gate in publish.yml. Mirrors the
         # sibling pattern in azure-functions-openapi's e2e-azure.yml. Runs only
         # after the live e2e suite and the deployed-identity check above have
         # passed, so the record attests a real deploy + live-e2e success for

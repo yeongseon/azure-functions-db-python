@@ -59,13 +59,13 @@ def test_detects_missing_azure_e2e_gate() -> None:
     tiers = ", ".join(lint_mod.REQUIRED_RUNTIME_TIERS)
     joined = "build, lib-tests" + (f", {tiers}" if tiers else "")
     text = f"  publish:\n    needs: [{joined}]\n"
-    errors = lint_mod.check_publish_needs(text, "publish-pypi.yml")
+    errors = lint_mod.check_publish_needs(text, "publish.yml")
     assert any("azure-e2e" in e for e in errors)
 
 
 def test_detects_regressed_needs() -> None:
     text = "  publish:\n    needs: [build, lib-tests]\n"
-    errors = lint_mod.check_publish_needs(text, "publish-pypi.yml")
+    errors = lint_mod.check_publish_needs(text, "publish.yml")
     assert any("regressed to build+lib-tests" in e for e in errors)
 
 
@@ -76,7 +76,7 @@ def test_detects_regressed_needs() -> None:
 def test_detects_missing_runtime_tier() -> None:
     # Universal needs present but the family-required runtime tier missing.
     text = _needs()
-    errors = lint_mod.check_publish_needs(text, "publish-pypi.yml")
+    errors = lint_mod.check_publish_needs(text, "publish.yml")
     assert any("runtime tier" in e for e in errors)
 
 
@@ -86,12 +86,12 @@ def test_parses_block_style_needs() -> None:
     for item in all_needs:
         body += f"      - {item}\n"
     body += "    runs-on: ubuntu-latest\n"
-    assert lint_mod.check_publish_needs(body, "publish-pypi.yml") == []
+    assert lint_mod.check_publish_needs(body, "publish.yml") == []
 
 
 # --- e2e-azure certification-artifact guards -------------------------------
 #
-# publish-pypi.yml's azure-e2e gate downloads the `azure-cert`
+# publish.yml's azure-e2e gate downloads the `azure-cert`
 # artifact and asserts cert/certification.json matches the release commit +
 # version. Nothing else guards that e2e-azure.yml actually PRODUCES that
 # artifact, so a well-meaning edit could silently break every release. These
@@ -110,7 +110,7 @@ def test_e2e_azure_uploads_azure_cert_artifact() -> None:
     text = _e2e_azure_text()
     assert "name: azure-cert" in text, (
         "e2e-azure.yml must upload an `azure-cert` artifact; "
-        "publish-pypi.yml's azure-e2e gate depends on it."
+        "publish.yml's azure-e2e gate depends on it."
     )
     assert "cert/certification.json" in text, (
         "e2e-azure.yml must write cert/certification.json (the record the publish gate parses)."
@@ -130,7 +130,7 @@ def test_e2e_azure_certification_records_required_fields() -> None:
     for field in ('"commit":', '"version":', '"result":'):
         assert field in text, (
             f"cert/certification.json is missing required field {field!r} "
-            "asserted by publish-pypi.yml azure-e2e."
+            "asserted by publish.yml azure-e2e."
         )
 
 
