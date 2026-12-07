@@ -17,7 +17,10 @@
 
 Read this in: [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
 
-SQLAlchemy-powered database integration helpers for **Azure Functions Python v2** — binding-style decorators for input/output/client injection and a poll-based pseudo trigger that works with **any database that ships a SQLAlchemy dialect**.
+SQLAlchemy-based database integration for **Azure Functions Python v2** — binding-style
+decorators for input/output/client injection and a polling-based pseudo trigger.
+A SQLAlchemy dialect is a connection path, **not verified database support**;
+see the [verification matrix](docs/30-database-operation-support.md).
 
 > **Not a native Azure Functions binding extension.**
 > This package does **not** register native Azure Functions bindings with the Functions host. The `@db.input` / `@db.output` / `@db.trigger` decorators are Python function wrappers that resolve data, inject writers, or poll for changes around your handler. For runtime-native Azure SQL bindings, use the official extension (see below).
@@ -58,7 +61,8 @@ Use the **official Azure SQL bindings** when:
 ## What it does
 
 - **Poll-based pseudo trigger** — change detection via cursor-column polling, with checkpoint, lease, batching, and at-least-once delivery on top of an Azure Functions timer trigger.
-- **Any SQLAlchemy database** — PostgreSQL, MySQL, SQL Server out of the box; Oracle, CockroachDB, DuckDB, and [any other dialect](https://docs.sqlalchemy.org/en/20/dialects/) with one extra `pip install`.
+- **SQLAlchemy dialect access** — SQLite and driver extras for PostgreSQL, MySQL
+  and SQL Server; third-party dialects need their own driver and verification.
 - **Single `pip install`** — one package with optional extras for the common database drivers.
 - **Input-style data injection** — `@db.input` resolves query results and passes them to your handler.
 - **Output-style writer injection** — `@db.output` injects a `DbOut` writer; you call `.set(...)` to write explicitly.
@@ -69,7 +73,8 @@ Use the **official Azure SQL bindings** when:
 **Quick pick:**
 
 - Azure SQL / SQL Server only, and you want the Functions host to manage everything → prefer the [official Azure SQL bindings](https://learn.microsoft.com/azure/azure-functions/functions-bindings-azure-sql).
-- PostgreSQL, MySQL, SQLite, or any other SQLAlchemy dialect → this package.
+- PostgreSQL, MySQL or SQLite exploration with Python wrappers → consider this
+  experimental package after checking the database/feature evidence.
 - Custom polling source → experimental [`SourceAdapter`](docs/05-adapter-sdk.md) extension point; no MongoDB, Kafka or HTTP adapters are shipped or certified.
 - Native binding metadata visible to Portal / scale controllers → the official extension. This package deliberately does not register with the host — see [ADR-006](docs/27-ADR-006-no-native-extension.md).
 
@@ -138,7 +143,9 @@ source = SqlAlchemySource(
 )
 ```
 
-> **Note:** The built-in extras (PostgreSQL, MySQL, SQL Server) are the tested path. Other dialects work through SQLAlchemy compatibility but are not explicitly tested by this project. Exact connection URL syntax varies by driver — check your driver's documentation.
+> **Note:** SQLite has real tests too. Extras bundle drivers, not certification
+> for every feature or Azure environment. Other dialects remain unverified here;
+> see the [database evidence](docs/30-database-operation-support.md).
 
 > See [`examples/byod_oracle/`](examples/byod_oracle/) for a complete runnable Function App and [`examples/usage_byod.py`](examples/usage_byod.py) for a minimal standalone script.
 
@@ -151,6 +158,17 @@ The experimental [`SourceAdapter`](docs/05-adapter-sdk.md) protocol allows custo
 
 
 ## Installation
+
+For the no-cloud SQLite first run:
+
+```bash
+python -m pip install "azure-functions-db==0.7.4"
+```
+
+Verified on 2026-12-07: PyPI offered **0.7.4**, while the latest GitHub release
+was **v0.9.1**. Source/main APIs are not necessarily the installed wheel's API.
+Current project target: Python 3.11–3.14. Driver extras below install dependencies,
+not certification; consult the [evidence matrix](docs/30-database-operation-support.md).
 
 ```bash
 # Core package (pick your database)
@@ -174,34 +192,66 @@ azure-functions-db[postgres]
 
 ## Quick Start
 
-The fastest path — read rows with `@db.input`, write rows with `@db.output`:
-
-Set `DB_URL` to a SQLAlchemy connection URL for a database that contains the
-`users` and `orders` tables used below. The decorators resolve `%DB_URL%` when
-the wrapped functions run, so defining the functions does not connect to the
-database; invoking them does.
+Save this complete script as `quickstart.py` in a disposable directory. It
+recreates `users` in local `quickstart.db`: no server, Azure account, Docker,
+Azurite or Functions host required. Install the published package above first.
 
 ```python
-from azure_functions_db import DbBindings, DbOut
+import sqlite3
+from importlib.metadata import version
+
+from azure_functions_db import DbBindings, DbOut, EngineProvider
+
+with sqlite3.connect("quickstart.db") as connection:
+    connection.execute("DROP TABLE IF EXISTS users")
+    connection.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)")
 
 db = DbBindings()
+provider = EngineProvider()
+url = "sqlite:///quickstart.db"
 
-# Read: inject query results straight into your handler
-@db.input("users", url="%DB_URL%",
-          query="SELECT * FROM users WHERE active = :active",
-          params={"active": True})
-def list_active_users(users: list[dict]) -> None:
-    for user in users:
-        print(user["email"])
 
-# Write: call .set() on the injected DbOut writer
-@db.output("out", url="%DB_URL%", table="orders")
-def create_order(out: DbOut) -> str:
-    out.set({"id": 1, "status": "pending", "total": 99.99})
+@db.output("out", url=url, table="users", engine_provider=provider)
+def create_user(out: DbOut) -> str:
+    out.set({"id": 1, "name": "Ada"})
     return "Created"
+
+
+@db.input("users", url=url,
+          query="SELECT id, name FROM users WHERE id >= :minimum ORDER BY id",
+          params={"minimum": 1}, engine_provider=provider)
+def list_users(users: list[dict]) -> list[dict]:
+    return users
+
+
+try:
+    print("azure-functions-db", version("azure-functions-db"))
+    print(create_user())
+    print(list_users())
+finally:
+    provider.dispose_all()
 ```
 
-> New here? The snippet above is the 80% case. The reference below breaks down every decorator, plus plumbing and advanced patterns.
+Run `python quickstart.py`. Captured stdout from published PyPI 0.7.4 on
+Python 3.11.15 with SQLAlchemy 2.1.10 (no warnings):
+
+```text
+azure-functions-db 0.7.4
+Created
+[{'id': 1, 'name': 'Ada'}]
+```
+
+This verifies Python wrappers, not an Azure Functions deployment. `DbOut.set()`
+writes immediately; a handler's return does not write implicitly. Continue with
+the [host composition guide](docs/getting-started.md#decorator-order),
+[connection budget](docs/25-engine-provider-pooling.md#connection-lifecycle) and
+[passwordless Azure SQL example](docs/examples/managed_identity_mssql.md).
+
+<details>
+<summary><strong>Decorator reference and advanced examples</strong></summary>
+
+These existing fragments require their named tables/settings and may describe
+main-only APIs. For task-oriented reading, use the documentation site.
 
 ### Which decorator to use?
 
@@ -508,18 +558,24 @@ These databases have pre-packaged driver dependencies. Install the matching extr
 | MySQL | `azure-functions-db[mysql]` | [PyMySQL](https://pymysql.readthedocs.io/) |
 | SQL Server | `azure-functions-db[mssql]` | [pyodbc](https://github.com/mkleehammer/pyodbc) |
 
-Any other database with a [SQLAlchemy dialect](https://docs.sqlalchemy.org/en/20/dialects/) works too — just install the driver yourself. See [Choose your integration path](#choose-your-integration-path).
+Other [SQLAlchemy dialects](https://docs.sqlalchemy.org/en/20/dialects/) may be
+connectable with their driver installed; verify the operations you need rather
+than assuming compatibility. See [Choose your integration path](#choose-your-integration-path).
 
 ### Support tiers
 
-Database support falls into two explicit tiers:
+Verification is **per database, feature and environment**, not a two-tier promise:
 
 | Tier | Databases | What it means |
 |------|-----------|---------------|
-| **Tier 1 — Supported** | PostgreSQL, MySQL, SQL Server | Shipped as built-in extras and exercised by this project's test suite and release certification. This is the tested, recommended path. |
-| **Tier 2 — Community / BYOD** | Oracle, CockroachDB, DuckDB, SQLite, and [any other SQLAlchemy dialect](https://docs.sqlalchemy.org/en/20/dialects/) | Works through SQLAlchemy compatibility by bringing your own driver and connection URL. Not explicitly tested here; connection-URL syntax and dialect quirks are the driver's responsibility. |
+| **Local verified** | SQLite | Real SQLite tests and published-wheel first run; not Azure shared-storage verification. |
+| **CI lanes** | SQLite, PostgreSQL, MySQL, SQL Server | Selected service-backed tests; lane configuration alone is not a passing run. |
+| **Azure lane** | PostgreSQL | HTTP input/output and client injection smoke; not polling or all database features. |
+| **Dialect-connectable / unverified** | Oracle, CockroachDB, DuckDB and other third-party dialects | Bring your own driver and verify the features you use. |
 
-Both tiers use the identical decorator and `SqlAlchemySource` API — the only difference is which drivers are bundled and which paths are covered by this project's tests. See [Choose your integration path](#choose-your-integration-path) for the BYOD walkthrough.
+SQL Server upsert is explicitly unsupported. See the
+[database and feature evidence](docs/30-database-operation-support.md) before
+choosing a backend. The project remains experimental at every verification level.
 
 ## Scope
 
@@ -636,6 +692,8 @@ This package provides **at-least-once** delivery for the polling trigger. Duplic
 See [Semantics — Duplicate Windows](docs/03-semantics.md#13-duplicate-and-reprocessing-windows) for the full guarantee model and the windows in which duplicates can be observed. See [Polling Runtime & Failure Scenarios](docs/24-polling-runtime-semantics.md) for tick lifecycle, lease tuning, and recovery procedures, and the [Production Checklist](docs/26-polling-production-checklist.md) for pre-deployment verification.
 
 ## Documentation
+
+</details>
 
 - Full docs: [yeongseon.dev/azure-functions-python/db](https://yeongseon.dev/azure-functions-python/db/)
 - Examples: `examples/`
