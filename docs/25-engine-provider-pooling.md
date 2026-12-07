@@ -267,9 +267,10 @@ Source:
 ## 4. Recommended pool settings for serverless
 
 The main defaults are `pool_size=5`, `pool_recycle=3600`, `pool_pre_ping` unset.
-The following is an **illustrative main-only configuration**, not a certified
+The following is an **illustrative configuration**, not a certified
 production preset; validate the driver-specific options and fleet connection
-budget before using it. The published 0.7.4 decorators do not accept `db_config=`.
+budget before using it. Published 0.9.1 decorators accept `db_config=`; older
+installed versions can differ, so inspect their signatures before using it.
 
 ```python
 from azure_functions_db import DbConfig, EngineProvider
