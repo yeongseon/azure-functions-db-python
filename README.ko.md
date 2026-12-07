@@ -2,7 +2,7 @@
 
 > ⚠️ **실험적(Experimental)** — 패턴 탐색 단계입니다. API와 동작이 변경될 수 있으며, 아직 프로덕션 의존성으로 권장되지 않습니다.
 
-[![PyPI](https://img.shields.io/pypi/v/azure-functions-db-python.svg)](https://pypi.org/project/azure-functions-db-python/)
+[![PyPI](https://img.shields.io/pypi/v/azure-functions-db.svg)](https://pypi.org/project/azure-functions-db/)
 [![Downloads](https://static.pepy.tech/badge/azure-functions-db/month)](https://pepy.tech/project/azure-functions-db)
 [![Python Version](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://pypi.org/project/azure-functions-db-python/)
 [![CI](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/ci-test.yml/badge.svg)](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/ci-test.yml)
@@ -27,8 +27,8 @@ Read this in: [English](README.md) | [日本語](README.ja.md) | [简体中文](
 
 Azure Functions Python v2에는 데이터베이스 통합에 대한 기본 스토리가 없습니다.
 
-- **DB 트리거 부재** — Cosmos DB와 달리 관계형 데이터베이스용 네이티브 트리거가 없음
-- **입력/출력 바인딩 부재** — 함수에서 DB 행을 선언적으로 읽거나 쓰는 방식이 없음
+- **범용 SQLAlchemy 트리거 부재** — 공식 Azure SQL 바인딩과는 다른 다중 dialect 실험
+- **Python 래퍼 방식** — 호스트 확장 대신 데코레이터로 DB 읽기/쓰기 통합
 - **드라이버 혼란** — 데이터베이스마다 드라이버, 연결 문자열, 설정이 모두 다름
 - **변경 감지 부재** — polling, CDC, outbox 패턴을 매번 처음부터 구현해야 함
 
@@ -37,7 +37,7 @@ Azure Functions Python v2에는 데이터베이스 통합에 대한 기본 스�
 - **의사 DB 트리거** — 체크포인트, 리스, at-least-once 전달을 포함한 폴링 기반 변경 감지
 - **멀티 DB 지원** — SQLAlchemy dialect를 통한 PostgreSQL, MySQL, SQL Server 지원
 - **단일 `pip install`** — 데이터베이스별 선택 extras를 갖춘 단일 패키지
-- **데이터 주입** — `input`은 쿼리 결과를 직접 주입하고 `output`은 반환값 쓰기를 자동화
+- **데이터 주입** — `input`은 쿼리 결과를 주입하고 `output`은 명시적 `.set()` 쓰기 제공
 - **클라이언트 주입** — 필요 시 `inject_reader`/`inject_writer`로 명령형 제어 가능
 
 ## Shared Core
@@ -67,6 +67,53 @@ azure-functions-db[postgres]
 ```
 
 ## 빠른 시작
+
+Python 3.11 환경에서 `python -m pip install "azure-functions-db==0.7.4"`로
+게시된 패키지를 설치하세요. 아래를 `quickstart.py`로 저장하고
+`python quickstart.py`로 실행합니다. 임시 디렉터리에서만 실행하세요:
+로컬 `quickstart.db`의 `users` 테이블을 다시 만듭니다. 클라우드는 필요 없습니다.
+GitHub/main과 PyPI 버전은 다를 수 있습니다. 이 패키지는 네이티브 Azure
+Functions 바인딩이 아니며, dialect 연결 가능 여부는 검증된 지원을 뜻하지 않습니다.
+Azure SQL/SQL Server 시나리오에 맞으면 Microsoft 공식 SQL 바인딩을 우선하세요.
+
+```python
+import sqlite3
+
+from azure_functions_db import DbBindings, DbOut
+
+with sqlite3.connect("quickstart.db") as connection:
+    connection.execute("DROP TABLE IF EXISTS users")
+    connection.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)")
+
+db = DbBindings()
+
+
+@db.output("out", url="sqlite:///quickstart.db", table="users")
+def create_user(out: DbOut) -> str:
+    out.set({"id": 1, "name": "Ada"})
+    return "Created"
+
+
+@db.input("users", url="sqlite:///quickstart.db",
+          query="SELECT id, name FROM users WHERE id = :id", params={"id": 1})
+def list_users(users: list[dict]) -> list[dict]:
+    return users
+
+
+print(create_user())
+print(list_users())
+```
+
+PyPI 0.7.4 / Python 3.11에서 확인한 실제 출력:
+
+```text
+Created
+[{'id': 1, 'name': 'Ada'}]
+```
+
+`out.set()`이 즉시 쓰기를 수행합니다. 아래 기존 예제보다
+[최신 영어 첫 실행 가이드](https://yeongseon.dev/azure-functions-python/db/getting-started/)와
+[DB 검증 표](https://yeongseon.dev/azure-functions-python/db/30-database-operation-support/)를 우선하세요.
 
 ### 어떤 데코레이터를 써야 하나요?
 
