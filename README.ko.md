@@ -68,7 +68,7 @@ azure-functions-db[postgres]
 
 ## 빠른 시작
 
-Python 3.11 환경에서 `python -m pip install "azure-functions-db==0.7.4"`로
+Python 3.11 환경에서 `python -m pip install "azure-functions-db==0.9.1"`로
 게시된 패키지를 설치하세요. 아래를 `quickstart.py`로 저장하고
 `python quickstart.py`로 실행합니다. 임시 디렉터리에서만 실행하세요:
 로컬 `quickstart.db`의 `users` 테이블을 다시 만듭니다. 클라우드는 필요 없습니다.
@@ -104,7 +104,7 @@ print(create_user())
 print(list_users())
 ```
 
-PyPI 0.7.4 / Python 3.11에서 확인한 실제 출력:
+PyPI 0.9.1 / Python 3.11에서 확인한 실제 출력:
 
 ```text
 Created

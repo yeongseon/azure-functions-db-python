@@ -68,7 +68,7 @@ azure-functions-db[postgres]
 
 ## Quick Start
 
-在 Python 3.11 环境运行 `python -m pip install "azure-functions-db==0.7.4"`。
+在 Python 3.11 环境运行 `python -m pip install "azure-functions-db==0.9.1"`。
 将以下脚本保存为 `quickstart.py`，运行 `python quickstart.py`。
 仅在临时目录中运行：脚本会重建本地 `quickstart.db` 的 `users` 表，无需云服务。
 GitHub/main 与 PyPI 的版本可能不同。这不是原生 Azure Functions 绑定；
@@ -103,7 +103,7 @@ print(create_user())
 print(list_users())
 ```
 
-PyPI 0.7.4 / Python 3.11 下验证的实际输出：
+PyPI 0.9.1 / Python 3.11 下验证的实际输出：
 
 ```text
 Created
