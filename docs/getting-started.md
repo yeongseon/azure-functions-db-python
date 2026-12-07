@@ -16,14 +16,14 @@ Create a fresh virtual environment in an empty working directory:
 ```bash
 python3.11 -m venv .venv
 source .venv/bin/activate
-python -m pip install "azure-functions-db==0.7.4"
+python -m pip install "azure-functions-db==0.9.1"
 ```
 
 On Windows, activate with `.venv\Scripts\Activate.ps1` instead.
-This example was executed with the **published PyPI 0.7.4** distribution on
-Python 3.11.15, with SQLAlchemy 2.1.10. At verification on 2026-12-07,
-GitHub's latest release was v0.9.1, but PyPI's latest installable version was
-0.7.4. A GitHub tag is not proof that its package is available on PyPI.
+This example was executed with the **published PyPI 0.9.1** distribution on
+Python 3.11.15, with SQLAlchemy 2.1.10. At verification on 2026-12-08,
+GitHub's latest release and PyPI's latest installable version both matched
+0.9.1. A GitHub tag alone is not proof of package availability on PyPI.
 The [source-generated API reference](api.md) describes main, not necessarily
 this installed distribution. See [Installation](installation.md).
 
@@ -80,6 +80,8 @@ durable storage or scale-out safety in Azure.
 
 ## Step 3: Add an output binding
 
+<a id="why-this-works_1"></a>
+
 The complete script already includes it: `create_user()` calls `out.set(...)`.
 The write happens **at that call**, not when the function returns. Returning
 `"Created"` is independent of the write. A handler exception after a completed
@@ -98,7 +100,7 @@ python quickstart.py
 Captured stdout from the published package (no warnings):
 
 ```text
-azure-functions-db 0.7.4
+azure-functions-db 0.9.1
 Created
 [{'id': 1, 'name': 'Ada'}]
 ```
