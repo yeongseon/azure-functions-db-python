@@ -3,15 +3,15 @@
 `azure-functions-db-python` targets the **Azure Functions Python v2 programming model**.
 
 !!! warning "Experimental; GitHub and PyPI can differ"
-    Not recommended as a production dependency. At verification on 2026-12-07,
-    PyPI offered 0.7.4 while the latest GitHub release was v0.9.1. The
+    Not recommended as a production dependency. At verification on 2026-12-08,
+    PyPI offered 0.9.1, matching the latest GitHub release v0.9.1. The
     [SQLite quickstart](getting-started.md) uses the published wheel. Main's API
     and compatibility metadata are not necessarily that wheel's contract.
 
 For the no-cloud first run, install the core distribution; SQLite needs no extra:
 
 ```bash
-python -m pip install "azure-functions-db==0.7.4"
+python -m pip install "azure-functions-db==0.9.1"
 ```
 
 Driver extras provide dependencies, not certification. See the
