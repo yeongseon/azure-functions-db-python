@@ -162,11 +162,11 @@ The experimental [`SourceAdapter`](docs/05-adapter-sdk.md) protocol allows custo
 For the no-cloud SQLite first run:
 
 ```bash
-python -m pip install "azure-functions-db==0.7.4"
+python -m pip install "azure-functions-db==0.9.1"
 ```
 
-Verified on 2026-12-07: PyPI offered **0.7.4**, while the latest GitHub release
-was **v0.9.1**. Source/main APIs are not necessarily the installed wheel's API.
+Verified on 2026-12-08: PyPI offered **0.9.1**, matching GitHub release
+**v0.9.1**. Source/main APIs are not necessarily the installed wheel's API.
 Current project target: Python 3.11–3.14. Driver extras below install dependencies,
 not certification; consult the [evidence matrix](docs/30-database-operation-support.md).
 
@@ -232,11 +232,11 @@ finally:
     provider.dispose_all()
 ```
 
-Run `python quickstart.py`. Captured stdout from published PyPI 0.7.4 on
+Run `python quickstart.py`. Captured stdout from published PyPI 0.9.1 on
 Python 3.11.15 with SQLAlchemy 2.1.10 (no warnings):
 
 ```text
-azure-functions-db 0.7.4
+azure-functions-db 0.9.1
 Created
 [{'id': 1, 'name': 'Ada'}]
 ```
