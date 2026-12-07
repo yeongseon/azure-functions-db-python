@@ -2,7 +2,7 @@
 
 > ⚠️ **实验性（Experimental）** — 处于模式探索阶段。API 和行为可能会变化，暂不建议作为生产依赖使用。
 
-[![PyPI](https://img.shields.io/pypi/v/azure-functions-db-python.svg)](https://pypi.org/project/azure-functions-db-python/)
+[![PyPI](https://img.shields.io/pypi/v/azure-functions-db.svg)](https://pypi.org/project/azure-functions-db/)
 [![Downloads](https://static.pepy.tech/badge/azure-functions-db/month)](https://pepy.tech/project/azure-functions-db)
 [![Python Version](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://pypi.org/project/azure-functions-db-python/)
 [![CI](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/ci-test.yml/badge.svg)](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/ci-test.yml)
@@ -27,8 +27,8 @@ Read this in: [English](README.md) | [한국어](README.ko.md) | [日本語](REA
 
 Azure Functions Python v2 缺少内置的数据库集成方案：
 
-- **没有 DB 触发器** — 不同于 Cosmos DB，关系型数据库没有原生触发器
-- **没有输入/输出绑定** — 无法以声明式方式在函数中读写数据库行
+- **没有通用 SQLAlchemy 触发器** — 与官方 Azure SQL 绑定不同的多 dialect 实验
+- **Python 包装器方式** — 使用装饰器读写 DB，不是宿主扩展
 - **驱动选择复杂** — 每种数据库都需要不同驱动、连接字符串和配置
 - **缺少变更检测** — polling、CDC、outbox 模式每次都要从零搭建
 
@@ -37,7 +37,7 @@ Azure Functions Python v2 缺少内置的数据库集成方案：
 - **伪 DB 触发器** — 基于轮询的变更检测，带 checkpoint、lease 和 at-least-once 语义
 - **多数据库支持** — 通过 SQLAlchemy dialect 支持 PostgreSQL、MySQL、SQL Server
 - **一次 `pip install`** — 单一包，通过 extras 选择数据库驱动
-- **数据注入** — `input` 直接注入查询结果；`output` 自动写入返回数据
+- **数据注入** — `input` 注入查询结果；`output` 通过显式 `.set()` 写入
 - **客户端注入** — 需要命令式控制时可使用 `inject_reader`/`inject_writer`
 
 ## Shared Core
@@ -67,6 +67,52 @@ azure-functions-db[postgres]
 ```
 
 ## Quick Start
+
+在 Python 3.11 环境运行 `python -m pip install "azure-functions-db==0.7.4"`。
+将以下脚本保存为 `quickstart.py`，运行 `python quickstart.py`。
+仅在临时目录中运行：脚本会重建本地 `quickstart.db` 的 `users` 表，无需云服务。
+GitHub/main 与 PyPI 的版本可能不同。这不是原生 Azure Functions 绑定；
+dialect 可连接不等于经过验证的数据库支持。Azure SQL/SQL Server 场景适合时，
+优先使用 Microsoft 官方 SQL 绑定。项目仍为实验性，不建议作为生产依赖。
+
+```python
+import sqlite3
+
+from azure_functions_db import DbBindings, DbOut
+
+with sqlite3.connect("quickstart.db") as connection:
+    connection.execute("DROP TABLE IF EXISTS users")
+    connection.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)")
+
+db = DbBindings()
+
+
+@db.output("out", url="sqlite:///quickstart.db", table="users")
+def create_user(out: DbOut) -> str:
+    out.set({"id": 1, "name": "Ada"})
+    return "Created"
+
+
+@db.input("users", url="sqlite:///quickstart.db",
+          query="SELECT id, name FROM users WHERE id = :id", params={"id": 1})
+def list_users(users: list[dict]) -> list[dict]:
+    return users
+
+
+print(create_user())
+print(list_users())
+```
+
+PyPI 0.7.4 / Python 3.11 下验证的实际输出：
+
+```text
+Created
+[{'id': 1, 'name': 'Ada'}]
+```
+
+`out.set()` 会立即写入。以下旧示例可能滞后，请优先参考
+[最新英文首次运行指南](https://yeongseon.dev/azure-functions-python/db/getting-started/)和
+[数据库验证表](https://yeongseon.dev/azure-functions-python/db/30-database-operation-support/)。
 
 ### 该用哪个装饰器？
 
