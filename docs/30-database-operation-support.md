@@ -1,5 +1,49 @@
 # Database operation verification matrix
 
+!!! warning "Experimental — no blanket database certification"
+    A driver extra or SQLAlchemy dialect only supplies a connection path.
+    Test-backed operations, CI execution and Azure execution are separate levels.
+    None makes this package production-ready.
+
+## Environment evidence levels
+
+Checked on 2026-12-07. The latest inspected
+[DB integration run](https://github.com/yeongseon/azure-functions-db-python/actions/runs/47093379776)
+at `c09efa61a40b7743eff624f57d790d6a3423af2b` had successful SQLite,
+PostgreSQL, MySQL and SQL Server jobs. This is evidence for **that revision**,
+not a claim that the current head or published 0.7.4 passed the same lanes.
+
+| Database | Dialect-connectable | Local verified | CI verified | Azure verified |
+| --- | --- | --- | --- | --- |
+| SQLite | Built-in Python driver | Published 0.7.4 input/output quickstart; real source tests | Successful selected integration job at cited SHA | Not verified as a shared Azure database |
+| PostgreSQL | `postgres` extra | Not executed in this documentation task | Successful selected integration job at cited SHA | A PostgreSQL HTTP smoke lane exists; latest inspected run failed, so no fresh Azure verification claim |
+| MySQL | `mysql` extra | Not executed here | Successful selected integration job at cited SHA | No database-specific Azure lane found |
+| SQL Server | `mssql` extra plus OS ODBC driver | Not executed here | Successful selected integration job at cited SHA | No SQL Server Azure lane found |
+| Oracle / CockroachDB / DuckDB / other dialects | Bring driver/dialect; connection is conditional on SQLAlchemy compatibility | Unverified here | No selected backend lane found | Unverified here |
+
+**Feature verified** means a named operation has executed, not that every feature
+works. **Unverified** means no execution evidence is supplied for that combination;
+it is not a claim that it cannot work. The current [quickstart](getting-started.md)
+only verifies SQLite input/output Python wrappers against the installed wheel.
+
+Evidence sources:
+
+- `.github/workflows/db-integration.yml`: SQLite, PostgreSQL 16, MySQL 8 and SQL
+  Server 2022 selected integration lanes; configured skips fail closed.
+- `tests/integration/db/test_reader_live.py`, `test_writer_live.py` and
+  `test_source_live.py`: reads, writes and source polling. Writer upsert fixtures
+  select only SQLite, PostgreSQL and MySQL; SQL Server upsert is unsupported.
+- `.github/workflows/e2e-azure.yml` deploys a PostgreSQL-backed Functions app.
+  `tests/e2e/azure/test_azure_smoke.py` checks HTTP input/output and client
+  injection, **not timer polling**, all dialects or every operation.
+- Latest inspected [standalone Azure run](https://github.com/yeongseon/azure-functions-db-python/actions/runs/46489519638)
+  at `1e8a828b0d5a159cd9aaacfb1f01e9a10c7cb971` failed. No Azure resources or
+  service calls were used for this documentation task.
+- Blob checkpoint verification in `tests/integration/test_checkpoint_store_live.py`
+  uses Azurite in CI; it is separate from database-dialect certification.
+
+## Historical operation evidence
+
 “Verified” below means the listed test actually executed on the named backend;
 an executable test alone is not proof of execution. “Implemented” means runtime
 code exists but the combination has not been executed in the cited evidence.
