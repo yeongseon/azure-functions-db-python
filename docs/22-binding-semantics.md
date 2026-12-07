@@ -161,3 +161,10 @@ Source: [`examples/duplicate_result_labels.py`](https://github.com/yeongseon/azu
 > The bindings in azure-functions-db-python are not Azure Functions host-native bindings;
 > they are Python-level DB helpers called directly inside the function body.
 > Each write is an invocation-scoped transaction and is independent of the trigger's checkpoint commit.
+
+## Implementation notes
+
+The [binding wrapper simplification record](36-binding-wrapper-simplification.md)
+documents the maintained acquisition/injection/cleanup split without changing
+the public APIs. For connection and transaction boundaries, see
+[EngineProvider & Pooling](25-engine-provider-pooling.md#connection-lifecycle).

@@ -1,195 +1,161 @@
 # Getting Started
 
-This quickstart walks you from zero to a working database-integrated Azure Functions
-app in a few minutes.
-
-By the end, you will have:
-
-- An input binding reading rows from a database
-- An output binding writing rows to a database
-- Client injection for complex operations
-
-!!! tip "Who this is for"
-    This page is for teams using the Azure Functions Python v2 programming model
-    (`func.FunctionApp()` and decorators).
+!!! warning "Experimental — not production-ready"
+    APIs and behavior may change. This walkthrough exercises Python wrappers,
+    not native Azure Functions binding extensions or a deployed Functions host.
 
 ## Prerequisites
 
-Before starting, make sure you have:
-
-1. Python 3.11 or newer.
-2. An Azure Functions Python v2 app structure.
-3. A running database (PostgreSQL, MySQL, or SQL Server).
-4. Dependencies installed:
-    - `azure-functions`
-    - `azure-functions-db[postgres]` (or your database extra)
-
-See [Installation](installation.md) for version details.
+Use Python 3.11–3.14. SQLite is included with Python: no cloud account, database
+server, Docker, Azurite or Azure Functions Core Tools is needed for this first run.
 
 ## Step 1: Install the package
 
+Create a fresh virtual environment in an empty working directory:
+
 ```bash
-pip install azure-functions-db[postgres]
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install "azure-functions-db==0.9.1"
 ```
+
+On Windows, activate with `.venv\Scripts\Activate.ps1` instead.
+This example was executed with the **published PyPI 0.9.1** distribution on
+Python 3.11.15, with SQLAlchemy 2.1.10. At verification on 2026-12-08,
+GitHub's latest release and PyPI's latest installable version both matched
+0.9.1. A GitHub tag alone is not proof of package availability on PyPI.
+The [source-generated API reference](api.md) describes main, not necessarily
+this installed distribution. See [Installation](installation.md).
 
 ## Step 2: Add an input binding
 
-Create or update `function_app.py` with this example:
+Save the complete script below as `quickstart.py`. It prepares the database,
+defines an input-style reader and an output-style writer, and invokes both.
+**It drops and recreates only `users` in `quickstart.db` in the current directory**;
+use a disposable directory, not an existing application database.
 
 ```python
-import azure.functions as func
+import sqlite3
+from importlib.metadata import version
 
-from azure_functions_db import DbBindings
+from azure_functions_db import DbBindings, DbOut, EngineProvider
 
-app = func.FunctionApp()
+with sqlite3.connect("quickstart.db") as connection:
+    connection.execute("DROP TABLE IF EXISTS users")
+    connection.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)")
+
 db = DbBindings()
+provider = EngineProvider()
+url = "sqlite:///quickstart.db"
 
 
-@app.function_name(name="get_user")
-@app.route(route="users/{user_id}", methods=["GET"], auth_level=func.AuthLevel.ANONYMOUS)
-@db.input("user", url="%DB_URL%", table="users",
-          pk=lambda req: {"id": int(req.route_params["user_id"])})
-def get_user(req: func.HttpRequest, user: dict | None) -> func.HttpResponse:
-    if user is None:
-        return func.HttpResponse("Not found", status_code=404)
-    return func.HttpResponse(str(user), status_code=200)
+@db.output("out", url=url, table="users", engine_provider=provider)
+def create_user(out: DbOut) -> str:
+    out.set({"id": 1, "name": "Ada"})
+    return "Created"
+
+
+@db.input("users", url=url,
+          query="SELECT id, name FROM users WHERE id >= :minimum ORDER BY id",
+          params={"minimum": 1}, engine_provider=provider)
+def list_users(users: list[dict]) -> list[dict]:
+    return users
+
+
+try:
+    print("azure-functions-db", version("azure-functions-db"))
+    print(create_user())
+    print(list_users())
+finally:
+    provider.dispose_all()
 ```
 
 ### Why this works
 
-- `@db.input("user", ...)` injects the query result into the `user` parameter.
-- `pk=lambda req: {...}` resolves the primary key dynamically from the request.
-- The handler receives a typed `dict | None` — no database client needed.
-
-!!! note "Decorator order"
-    Place `@db.input(...)` closest to the function definition,
-    below `@app.route(...)`.
+`@db.input` executes the parameterized query and injects a list of row dictionaries.
+You invoke `list_users()` without supplying the injected argument. The explicit
+provider shares the engine between these two wrappers and is disposed at script
+exit, not after each operation. SQLite here proves local SQL behavior, not
+durable storage or scale-out safety in Azure.
 
 ## Step 3: Add an output binding
 
-Add another handler that writes data:
+<a id="why-this-works_1"></a>
 
-```python
-from azure_functions_db import DbBindings, DbOut
-
-app = func.FunctionApp()
-db = DbBindings()
-
-
-@app.function_name(name="create_order")
-@app.route(route="orders", methods=["POST"], auth_level=func.AuthLevel.ANONYMOUS)
-@db.output("out", url="%DB_URL%", table="orders")
-def create_order(req: func.HttpRequest, out: DbOut) -> func.HttpResponse:
-    body = req.get_json()
-    out.set({"id": body["id"], "status": "pending", "total": body["total"]})
-    return func.HttpResponse("Created", status_code=201)
-```
-
-### Why this works
-
-- `@db.output("out", ...)` injects a `DbOut` instance into the `out` parameter.
-- Call `out.set(data)` to write — the handler's return value is independent.
-- Pass a `dict` for single row or `list[dict]` for batch insert.
+The complete script already includes it: `create_user()` calls `out.set(...)`.
+The write happens **at that call**, not when the function returns. Returning
+`"Created"` is independent of the write. A handler exception after a completed
+write does not automatically undo it. For transaction boundaries, read
+[Binding Semantics](22-binding-semantics.md) and
+[connection lifecycle](25-engine-provider-pooling.md#connection-lifecycle).
 
 ## Step 4: Run your app locally
 
-Start your Azure Functions host:
+Invoke the wrappers directly:
 
 ```bash
-func start
+python quickstart.py
 ```
 
-Make sure your environment has the `DB_URL` variable set:
+Captured stdout from the published package (no warnings):
 
-```bash
-export DB_URL="postgresql+psycopg://postgres:postgres@localhost:5432/mydb"
+```text
+azure-functions-db 0.9.1
+Created
+[{'id': 1, 'name': 'Ada'}]
 ```
 
-Or configure it in `local.settings.json`:
-
-```json
-{
-  "IsEncrypted": false,
-  "Values": {
-    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
-    "FUNCTIONS_WORKER_RUNTIME": "python",
-    "DB_URL": "postgresql+psycopg://postgres:postgres@localhost:5432/mydb"
-  }
-}
-```
+Rerunning is safe in this disposable directory because the script recreates its
+table. You have now verified install, schema creation, output, input and actual
+invocation without using Azure.
 
 ## Step 5: Test with curl
 
-Read a user:
+The standalone script does not expose an HTTP endpoint, so there is nothing to
+call with curl yet. For the next step, use the existing
+[HTTP input example](examples/input_binding.md) and
+[HTTP output example](examples/output_binding.md). These require an actual
+Functions app and host; their HTTP responses are **not** claimed as evidence
+from this standalone run.
 
-```bash
-curl -i http://localhost:7071/api/users/1
-```
+### Decorator order
 
-Expected response:
-
-```http
-HTTP/1.1 200 OK
-Content-Type: text/plain
-
-{'id': 1, 'name': 'Alice', 'email': 'alice@example.com'}
-```
-
-Create an order:
-
-```bash
-curl -i -X POST http://localhost:7071/api/orders \
-  -H "Content-Type: application/json" \
-  -d '{"id": 1, "total": 99.99}'
-```
-
-Expected response:
-
-```http
-HTTP/1.1 201 Created
-
-Created
-```
+In a Functions v2 app, the native host trigger (such as `@app.route`) is outermost
+and `@db.input` / `@db.output` is closest to the handler. The DB decorators are
+Python wrappers, not bindings registered with the host. Prefer
+[Microsoft's official Azure SQL bindings](https://learn.microsoft.com/azure/azure-functions/functions-bindings-azure-sql)
+if they cover your Azure SQL / SQL Server scenario.
 
 ## Optional: Client injection for complex operations
 
-For multiple queries or transactions, use `inject_reader` / `inject_writer`:
-
-```python
-from azure_functions_db import DbBindings, DbReader, DbWriter
-
-db = DbBindings()
-
-
-@db.inject_reader("reader", url="%DB_URL%", table="users")
-@db.inject_writer("writer", url="%DB_URL%", table="audit_log")
-def complex_operation(reader: DbReader, writer: DbWriter) -> None:
-    user = reader.get(pk={"id": 42})
-    if user:
-        writer.insert(data={"user_id": 42, "action": "accessed"})
-```
+See [Client Injection](examples/client_injection.md) and
+[EngineProvider & Pooling](25-engine-provider-pooling.md). Before connecting a
+serverless app to a remote database, budget connections across workers and
+instances; engine reuse is only inside one process. For passwordless Azure SQL,
+see the existing [managed identity example](examples/managed_identity_mssql.md).
+That remote setup was not executed for this quickstart.
 
 ## Optional: Trigger for change detection
 
-Detect database changes with the poll-based trigger. See the
-[Trigger example](examples/trigger.md) for a complete walkthrough.
+Polling is a separate path: it needs a real timer trigger, a source and a
+checkpoint/lease store. Read [Polling Runtime & Failure Scenarios](24-polling-runtime-semantics.md)
+before the [trigger example](examples/trigger.md). It is not exactly-once or CDC.
+Source preconditions and duplicate handling remain your responsibility.
 
 ## Troubleshooting checkpoints
 
-If something does not work as expected:
+- `ModuleNotFoundError`: activate the environment where you installed the package.
+- `no such table`: run the complete script from one working directory; the SQLite
+  URL is relative to that directory.
+- An installed signature differs from the API reference: check your installed
+  distribution; source/main and PyPI can differ.
+- Do not use the SQLite file as a shared production database in a scaled-out app.
 
-1. Confirm `DB_URL` environment variable is set and the database is reachable.
-2. Confirm the database driver extra is installed (`pip show psycopg`).
-3. Confirm `@db.input(...)` or `@db.output(...)` is closest to the function definition.
-4. Confirm the table and column names match your database schema.
-5. Confirm you are using the Python v2 programming model.
-
-For deeper fixes, go to [Troubleshooting](troubleshooting.md).
+See [Troubleshooting](troubleshooting.md) for the existing detailed diagnostics.
 
 ## Next steps
 
-- Explore [Input Binding](examples/input_binding.md) examples.
-- Explore [Output Binding](examples/output_binding.md) examples.
-- Learn about [Trigger](examples/trigger.md) for change detection.
-- Read [Client Injection](examples/client_injection.md) for advanced patterns.
-- Check [API Reference](api.md) for complete signatures.
+- [Database verification matrix](30-database-operation-support.md): distinguish
+  dialect availability from tested operations.
+- [Architecture](02-architecture.md): understand wrappers versus polling.
+- [API Reference](api.md): main's signatures; verify against your installed package.

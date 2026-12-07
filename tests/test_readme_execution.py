@@ -58,26 +58,19 @@ def test_blob_sdk_does_not_expand_functions_placeholders() -> None:
 def test_quick_start_executes_reads_and_writes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    monkeypatch.chdir(tmp_path)
     url = f"sqlite:///{tmp_path / 'quickstart.db'}"
-    monkeypatch.setenv("DB_URL", url)
-    engine = create_engine(url)
-    with engine.begin() as connection:
-        connection.exec_driver_sql(
-            "CREATE TABLE users (id INTEGER PRIMARY KEY, active BOOLEAN, email TEXT)"
-        )
-        connection.exec_driver_sql("INSERT INTO users VALUES (1, 1, 'example@example.invalid')")
-        connection.exec_driver_sql(
-            "CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, total FLOAT)"
-        )
     text = (ROOT / "README.md").read_text().split("## Quick Start", 1)[1]
     snippet = re.findall(r"```python\n(.*?)```", text, re.S)[0]
     namespace: dict[str, object] = {}
     exec(compile(snippet, "README.md", "exec"), namespace)
-    exec("list_active_users(); assert create_order() == 'Created'", namespace)
-    assert "example@example.invalid" in capsys.readouterr().out
-    with engine.connect() as connection:
-        assert (
-            connection.exec_driver_sql("SELECT status FROM orders WHERE id=1").scalar_one()
-            == "pending"
-        )
-    engine.dispose()
+    assert capsys.readouterr().out.splitlines()[1:] == [
+        "Created",
+        "[{'id': 1, 'name': 'Ada'}]",
+    ]
+    engine = create_engine(url)
+    try:
+        with engine.connect() as connection:
+            assert connection.exec_driver_sql("SELECT id, name FROM users").one() == (1, "Ada")
+    finally:
+        engine.dispose()

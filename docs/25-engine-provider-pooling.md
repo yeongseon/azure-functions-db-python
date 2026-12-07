@@ -1,5 +1,64 @@
 # EngineProvider Lifecycle & SQLAlchemy Pooling Guidance
 
+!!! warning "Experimental; main and PyPI differ"
+    Guidance is not a production-readiness claim. This page describes the
+    checked-in implementation. The [published-wheel quickstart](getting-started.md)
+    uses an explicit provider so it does not depend on main-only default sharing.
+
+## Connection lifecycle
+
+```mermaid
+flowchart TD
+    A[Invocation] --> B[Resolve configuration]
+    B --> C[Lazy engine lookup]
+    C --> D[Pool checkout]
+    D --> E[Read or transaction]
+    E --> F[Commit or rollback writes]
+    F --> G[Return connection]
+    G --> H[Close client; retain shared engine]
+```
+
+Engine creation and physical connection acquisition are different events:
+`get_engine()` caches an Engine; SQLAlchemy opens/checks out connections as work
+requires them. Table reflection can also require a connection before a query.
+
+| Boundary | Verified implementation |
+| --- | --- |
+| Initialization | Reader/writer initialize lazily. `EngineProvider.get_engine` serializes creation with a lock and caches by configuration. |
+| Acquire / release | Reads and `SqlAlchemySource.fetch` use `engine.connect()` context managers; connections close after the operation. |
+| Ordinary writes | `DbWriter._execution_scope` uses `engine.begin()`: one transaction per write call, not per handler. |
+| Explicit grouping | `DbWriter.transaction()` acquires one connection and begins once; normal exit commits, an escaping exception rolls back, then the connection closes. |
+| Output | `DbOut.set()` writes immediately through a temporary writer. Returning or later raising in the handler is not a shared transaction boundary. |
+| Cleanup | Borrowed engines are retained. Clients without a provider dispose their owned engines on close; a provider's owner calls `dispose_all()`. |
+| Retry | Reader/writer connection or SQL errors propagate; there is no automatic database-operation replay. Polling's optional `RetryPolicy` retries handler attempts, not arbitrary SQL writes. |
+
+Source evidence: `core/engine.py`, `binding/reader.py`,
+`binding/writer.py` (`transaction`, `_execution_scope`, `close`),
+`decorator/out.py` and `adapter/sqlalchemy.py`. Tests:
+`tests/test_shared_core.py`, `tests/test_binding_writer.py` and
+`tests/test_source_engine_config.py`. The existing
+[poller ownership note](32-poller-engine-ownership.md) records source-specific
+pool settings and reflection-failure cleanup.
+
+In serverless deployments, **each worker and each instance has its own pools**.
+For QueuePool, budget roughly `instances × workers × engines × (pool_size +
+max_overflow)` as a possible peak, leaving headroom for other clients and
+administration. Different configs can create additional pools even for one URL.
+Reuse reduces repeated initialization; it does not cap fleet-wide connections.
+
+- `pool_size` and `max_overflow` bound each QueuePool's concurrent demand.
+- `pool_timeout` limits waiting for a checkout, not SQL statement duration.
+- `pool_pre_ping` detects stale connections at checkout, not a disconnect during
+  a transaction; it cannot safely replay application side effects.
+- `pool_recycle` replaces aged connections on checkout, not while held.
+- Driver connection/statement timeouts are separate; choose values and option
+  names for the actual driver and database, not a generic cloud default.
+
+See [SQLAlchemy pooling](https://docs.sqlalchemy.org/en/20/core/pooling.html).
+Before remote access, review the existing
+[passwordless Azure SQL example](examples/managed_identity_mssql.md).
+No cloud resources were called for this documentation verification.
+
 This page documents how `azure-functions-db` creates, caches, and reuses
 SQLAlchemy engines, and gives recommended pool settings for Azure Functions
 workloads.
@@ -207,9 +266,11 @@ Source:
 
 ## 4. Recommended pool settings for serverless
 
-The defaults (`pool_size=5`, `pool_recycle=3600`, `pool_pre_ping` unset) are
-safe for development. For production on Azure Functions with managed
-databases, prefer the following baseline:
+The main defaults are `pool_size=5`, `pool_recycle=3600`, `pool_pre_ping` unset.
+The following is an **illustrative configuration**, not a certified
+production preset; validate the driver-specific options and fleet connection
+budget before using it. Published 0.9.1 decorators accept `db_config=`; older
+installed versions can differ, so inspect their signatures before using it.
 
 ```python
 from azure_functions_db import DbConfig, EngineProvider
