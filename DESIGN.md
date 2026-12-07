@@ -2,6 +2,13 @@
 
 Design Principles for `azure-functions-db-python`
 
+**Experimental, not production-ready.** Dialect reach, local tests, CI-backed
+operations and Azure-deployed features are separate evidence levels; see the
+[verification matrix](docs/30-database-operation-support.md). User-facing
+[architecture](docs/02-architecture.md), [connection lifecycle](docs/25-engine-provider-pooling.md#connection-lifecycle)
+and [polling failure design](docs/24-polling-runtime-semantics.md#polling-state-and-failure-design)
+describe the implemented boundaries, not a future native extension.
+
 ## Purpose
 
 This document defines the architectural boundaries and design principles of the project.
@@ -28,7 +35,8 @@ This project does not aim to:
 - Decorators should inject data or clients without changing core function semantics.
 - Shared connection infrastructure (`DbConfig`, `EngineProvider`) should be reusable across bindings.
 - Multi-database behavior should stay dialect-aware while preserving a single public API shape.
-- Example applications should demonstrate supported production patterns, not internal shortcuts.
+- Example applications should demonstrate explicit experimental boundaries and
+  verified behavior, not imply production readiness.
 
 ## Architecture
 
@@ -39,8 +47,9 @@ The architecture separates event detection (timer-triggered polling) from data a
 ```mermaid
 flowchart TD
     TIMER["Azure Functions Timer Trigger"] --> TRIG["@db.trigger(...)"]
-    TRIG --> SRC["SqlAlchemySource\n(cursor + PK scan)"]
-    SRC --> LEASE["BlobCheckpointStore\n(checkpoint + lease)"]
+    TRIG --> RUNNER["PollTrigger / PollRunner"]
+    RUNNER --> SRC["SqlAlchemySource\n(cursor + PK scan)"]
+    RUNNER --> LEASE["BlobCheckpointStore\n(checkpoint + lease)"]
     SRC --> EVENTS["list[RowChange]"]
     EVENTS --> HANDLER["Function Handler"]
 
