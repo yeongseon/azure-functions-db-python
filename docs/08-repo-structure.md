@@ -1,5 +1,14 @@
 # Repository Structure
 
+!!! note "Historical layout proposal, not the current source tree"
+    The layout below records an earlier design proposal. It does not describe
+    shipped modules: there is no public CLI, outbox strategy or per-database
+    trigger adapter at the paths shown. Current code uses `core/`, `binding/`,
+    `decorator/`, `adapter/sqlalchemy.py`, `state/blob.py` and `trigger/`.
+    Consult [Architecture](02-architecture.md) and the
+    [actual source tree](https://github.com/yeongseon/azure-functions-db-python/tree/main/src/azure_functions_db).
+    This page and its anchors are retained for existing inbound links.
+
 ## Recommended Layout
 
 ```text

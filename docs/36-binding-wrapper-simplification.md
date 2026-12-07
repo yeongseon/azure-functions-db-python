@@ -1,5 +1,8 @@
 # Binding wrapper simplification
 
+For application behavior, read [Binding Semantics](22-binding-semantics.md).
+This maintainer refactor record is retained at its original URL.
+
 All five public APIs are retained; they address distinct workflows:
 
 | API | Call flow (before and after) | Ownership |
