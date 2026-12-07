@@ -1,5 +1,5 @@
 site_name: Azure Functions DB
-site_description: Unified DB integration (trigger + input/output binding) for Azure Functions Python v2
+site_description: Experimental SQLAlchemy-based DB wrappers and polling pseudo trigger for Azure Functions Python v2
 site_author: Yeongseon Choe
 site_url: https://yeongseon.dev/azure-functions-python/db/
 repo_url: https://github.com/yeongseon/azure-functions-db-python
@@ -7,6 +7,15 @@ edit_uri: edit/main/docs/
 
 theme:
   name: material
+  palette:
+    - scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
   features:
     - navigation.tabs
     - navigation.sections
@@ -24,9 +33,16 @@ nav:
       - Polling Runtime & Failure Scenarios: 24-polling-runtime-semantics.md
       - EngineProvider & Pooling: 25-engine-provider-pooling.md
       - Database Operation Verification: 30-database-operation-support.md
-      - Production Checklist — Polling Trigger: 26-polling-production-checklist.md
+      - Experimental Deployment Checklist: 26-polling-production-checklist.md
+      - Observability: 11-observability.md
+      - Delivery Semantics: 03-semantics.md
+      - Safe Source Cursors: 34-late-commits-and-cursors.md
+      - Deployment Guide: 13-deployment-guide.md
       - Python API Spec: 04-python-api-spec.md
       - Local Development: 09-local-dev-guide.md
+      - Migrations:
+          - Normalizer: 33-default-normalizer-migration.md
+          - Source Fingerprint: 35-source-fingerprint-migration.md
   - Examples:
       - Input Binding: examples/input_binding.md
       - Output Binding: examples/output_binding.md
@@ -43,14 +59,36 @@ nav:
   - Troubleshooting: troubleshooting.md
   - FAQ: faq.md
   - Security: security.md
-  - Architecture Decision Records:
-      - ADR-001 Pseudo Trigger: 16-ADR-001-pseudo-trigger-over-native.md
-      - ADR-002 SQLAlchemy Adapter: 17-ADR-002-sqlalchemy-centric-adapter.md
-      - ADR-003 Blob Checkpoint MVP: 18-ADR-003-blob-checkpoint-mvp.md
-      - ADR-004 At-Least-Once Default: 19-ADR-004-at-least-once-default.md
-      - ADR-005 Unified Package: 23-ADR-005-unified-package-design.md
-      - ADR-006 Python Wrapper over Native Extension: 27-ADR-006-no-native-extension.md
-      - ADR-007 Async Writer Transaction: 29-ADR-007-async-writer-transaction.md
+  - Maintainers:
+      - Agent Playbook: agent-playbook.md
+      - Review Evidence: review-evidence-policy.md
+      - Release Process: release_process.md
+      - Design Contracts:
+          - Adapter SDK: 05-adapter-sdk.md
+          - Checkpoint and Lease: 06-checkpoint-lease-spec.md
+          - Event Model: 07-event-model.md
+      - Architecture Decision Records:
+          - ADR-001 Pseudo Trigger: 16-ADR-001-pseudo-trigger-over-native.md
+          - ADR-002 SQLAlchemy Adapter: 17-ADR-002-sqlalchemy-centric-adapter.md
+          - ADR-003 Blob Checkpoint MVP: 18-ADR-003-blob-checkpoint-mvp.md
+          - ADR-004 At-Least-Once Default: 19-ADR-004-at-least-once-default.md
+          - ADR-005 Unified Package: 23-ADR-005-unified-package-design.md
+          - ADR-006 Python Wrapper over Native Extension: 27-ADR-006-no-native-extension.md
+          - ADR-007 Async Writer Transaction: 29-ADR-007-async-writer-transaction.md
+      - Implementation Notes:
+          - Poller Engine Ownership: 32-poller-engine-ownership.md
+          - Binding Wrapper Simplification: 36-binding-wrapper-simplification.md
+      - Historical Planning:
+          - Project Overview: 00-project-overview.md
+          - PRD: 01-PRD.md
+          - Repository Layout Proposal: 08-repo-structure.md
+          - Test Strategy: 10-test-strategy.md
+          - Security Design: 12-security.md
+          - Roadmap: 14-roadmap.md
+          - Contribution Notes: 15-CONTRIBUTING.md
+          - Open Design Questions: 20-open-issues.md
+          - Development Checklist: 21-dev-checklist.md
+          - References: 99-references.md
   - Changelog: changelog.md
 
 markdown_extensions:
