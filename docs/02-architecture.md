@@ -117,6 +117,9 @@ The four decorator types have distinct invocation flows:
 
 #### Binding Flow (input / inject_reader / inject_writer)
 
+Sequence diagrams retain readable text size. On narrow screens, scroll inside
+the diagram (or focus it and use the arrow keys) to read every participant.
+
 ```mermaid
 sequenceDiagram
     participant Client as HTTP Client
@@ -137,16 +140,19 @@ sequenceDiagram
     alt @db.input()
         DB->>DB: execute query / pk lookup
         DB-->>Dec: query result
+        Dec->>DB: close reader before handler
         Dec->>Handler: call handler(req, data=result)
     else @db.inject_reader() / @db.inject_writer()
         Dec->>Handler: call handler(req, reader=DbReader) or handler(req, writer=DbWriter)
         Handler->>DB: handler performs reads / writes directly
+    end
     Handler-->>Dec: return result
-    Dec->>DB: close reader / writer
+    opt client injection only (finally, including handler errors)
+        Dec->>DB: close injected reader / writer
+    end
     Dec-->>Worker: HttpResponse
     Worker-->>Host: response
     Host-->>Client: HTTP Response
-    end
 ```
 
 #### Output Flow (@db.output)

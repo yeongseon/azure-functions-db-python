@@ -83,6 +83,20 @@ Note: `@db.trigger(...)` is a pseudo-trigger and must be composed with a real Az
 
 ## Change Discipline
 
+### Documentation diagrams
+
+- Primary action: follow the documented lifecycle; no new call to action.
+- Information priorities: experimental boundary, lifecycle order, ownership details.
+- Required content: existing participant/message labels and inbound heading anchors.
+- Left out on purpose: zoom controls and a second mobile-only diagram to maintain.
+- Palette: use Mermaid's built-in `default` / `dark` themes with Material's
+  `default` / `slate` palettes, including sequence signals, actors and notes.
+- Layout: documentation sequences - preserve readable labels in wide diagrams ->
+  horizontal reel; scroll owner: `.mermaid` (horizontal), document (vertical);
+  anti-patterns: shrinking nine participants into a phone width or widening the page.
+- Reused primitive: Mermaid SVG in a locally scrolling region; sequence regions
+  have a keyboard focus stop and accessible name, retaining the browser focus ring.
+
 - Trigger delivery semantics changes require explicit regression coverage and docs updates.
 - Checkpoint/lease behavior changes are user-facing reliability changes and must be called out.
 - New database dialect behavior must include tests and examples demonstrating expected parity.
