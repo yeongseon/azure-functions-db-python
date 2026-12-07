@@ -1,7 +1,7 @@
 # Polling Trigger Runtime Semantics & Failure Scenarios
 
 This page is the **single operational reference** for running `db.trigger` /
-`PollTrigger` in production. It collects the runtime contract, duplicate
+`PollTrigger` during experimental evaluation. It collects the runtime contract, duplicate
 windows, lease and checkpoint timing, scale-out behavior, and recovery
 procedures in one place.
 
@@ -10,7 +10,9 @@ one.
 
 > **The polling trigger is a pseudo trigger.** It is **not** a native Azure
 > Functions trigger and **not** a database trigger. It runs as a plain timer
-> trigger that polls the source on every tick. Delivery is **at-least-once**.
+> trigger that polls the source on every tick. Delivery is **conditional at-least-once**
+> for eligible visible rows under the source preconditions, not every DB mutation.
+> The project is **experimental, not production-ready**. This page describes main.
 > Handlers MUST be idempotent.
 >
 > For the formal contract see [Semantics](03-semantics.md). For the on-disk
@@ -20,8 +22,9 @@ one.
 
 ## 1. Delivery Guarantee
 
-`PollTrigger` and `SqlAlchemySource` deliver each row change to your handler
-**at least once**. This is the only delivery guarantee the framework promises.
+`PollTrigger` and `SqlAlchemySource` use checkpoint-after-handler-success delivery
+for eligible visible rows. This is **not** a promise to observe every mutation:
+hard deletes, intermediate states and late-visible rows can be missed.
 
 Concretely:
 
@@ -47,6 +50,63 @@ Handlers must therefore be idempotent. See
 
 ## 2. Tick Lifecycle
 
+## Polling state and failure design
+
+```mermaid
+flowchart TD
+    T[Timer fires] --> A[Acquire lease]
+    A --> L[Load checkpoint]
+    L --> R[Renew before batch]
+    R --> F[Fetch and normalize batch]
+    F --> H[Invoke sync handler]
+    H --> C[Renew and commit checkpoint]
+    C --> B[Next bounded batch or release]
+```
+
+Failure paths (release is best effort on every acquired-lease exit):
+
+```mermaid
+flowchart TD
+    A[Lease contention] --> S[Skip tick]
+    F[Load, fetch or normalization error] --> E[Abort batch]
+    H[Handler failure] --> Q[Optional retry with lease renewal]
+    Q -->|exhausted or lease lost| E
+    C[Commit error or timeout] --> U[Reload next tick]
+    E --> U
+    U --> D[Duplicate side effects possible]
+```
+
+The checkpoint candidate comes from the last normalized event in the batch.
+It becomes in-memory progress only after the store commit succeeds. Each tick
+has `batch_size` and `max_batches_per_tick` bounds. State is stored independently
+from the database and handler side effects, so there is no distributed atomic
+commit across them.
+
+Lease renewal occurs before each batch, before and after retry backoff, and before
+checkpoint commit. **There is no heartbeat inside one synchronous handler call**;
+an expired owner may still perform external writes while another owner processes
+the same batch. Fencing protects checkpoint mutation, not those external writes.
+Release is best effort; failures surface in logs, and expiry allows recovery.
+
+`RetryPolicy` retries the handler when configured, up to `max_retries` additional
+attempts; it does not distinguish all business failures as transient. Without it,
+the handler gets one attempt per batch in a tick. Fetch/load/normalization errors
+abort; later scheduled invocations may retry from persisted state. A commit
+timeout is ambiguous: reload determines whether it persisted; replay remains
+possible. **Never claim exactly-once**. Use idempotent side effects.
+
+Verified source: `trigger/runner.py` (`tick`, `_process_batch`,
+`_invoke_handler_with_retry`, `_commit_checkpoint`), `trigger/poll.py` and
+`state/blob.py` in
+[src/azure_functions_db](https://github.com/yeongseon/azure-functions-db-python/tree/main/src/azure_functions_db).
+Existing runner and Blob tests cover failure/ownership paths; live checkpoint
+tests are in `tests/integration/test_checkpoint_store_live.py`. These are code/test
+evidence, not proof of Azure polling certification; see the
+[environment matrix](30-database-operation-support.md).
+
+For source-order prerequisites use the maintained
+[late-commit guide](34-late-commits-and-cursors.md) and [Semantics](03-semantics.md).
+
 Every timer firing executes a single `tick`. The runner performs the following
 steps in order. Each step has well-defined failure behavior — see
 [§5 Failure Scenarios](#5-failure-scenarios).
@@ -55,11 +115,12 @@ steps in order. Each step has well-defined failure behavior — see
 1. acquire_lease (CAS write to state blob)
 2. load_checkpoint (read state blob)
 3. for batch_idx in range(max_batches_per_tick):
-   3a. source.fetch(cursor, batch_size)
-   3b. if no rows -> break
-   3c. normalize raw records into RowChange events
-   3d. invoke handler(events[, context])
-   3e. commit_checkpoint (CAS write to state blob)
+   3a. renew_lease
+   3b. source.fetch(cursor, batch_size)
+   3c. if no rows -> break
+   3d. normalize raw records into RowChange events
+   3e. invoke handler(events[, context]); optional handler retry
+   3f. renew_lease, then commit_checkpoint (CAS write to state blob)
 4. release_lease (best effort)
 ```
 
@@ -144,12 +205,12 @@ emitted, and the operator action (if any).
 
 **Cause:** another instance currently holds the lease and it has not expired.
 
-**Behavior:** `tick()` returns `0` immediately. `LeaseAcquireError` is raised
-internally, caught, and logged at DEBUG. **No handler invocation. No
+**Behavior:** a `LeaseConflictError` causes `tick()` to return `0` and is logged
+at DEBUG. Other acquire failures raise `LeaseAcquireError`. **No handler invocation. No
 checkpoint change.** The next timer firing retries normally.
 
 **Operator action:** none required. Multiple instances polling the same source
-is the expected scale-out shape — exactly one tick runs at a time.
+is the expected contention shape. Expiry during a long handler can still permit overlap.
 
 ### 5.2 Checkpoint blob load fails
 
