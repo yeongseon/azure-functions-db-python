@@ -129,6 +129,9 @@ extra:
   copyright: |
     © 2026 Yeongseon Choe – MIT Licensed
 
+extra_css:
+  - stylesheets/diagrams.css
+
 extra_javascript:
   - https://unpkg.com/mermaid@11/dist/mermaid.min.js
   - javascripts/mermaid-init.js
