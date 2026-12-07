@@ -11,11 +11,11 @@ Checked on 2026-12-07. The latest inspected
 [DB integration run](https://github.com/yeongseon/azure-functions-db-python/actions/runs/47093379776)
 at `c09efa61a40b7743eff624f57d790d6a3423af2b` had successful SQLite,
 PostgreSQL, MySQL and SQL Server jobs. This is evidence for **that revision**,
-not a claim that the current head or published 0.7.4 passed the same lanes.
+not a claim that the current head or published 0.9.1 passed the same lanes.
 
 | Database | Dialect-connectable | Local verified | CI verified | Azure verified |
 | --- | --- | --- | --- | --- |
-| SQLite | Built-in Python driver | Published 0.7.4 input/output quickstart; real source tests | Successful selected integration job at cited SHA | Not verified as a shared Azure database |
+| SQLite | Built-in Python driver | Published 0.9.1 input/output quickstart (2026-12-08); real source tests | Successful selected integration job at cited SHA | Not verified as a shared Azure database |
 | PostgreSQL | `postgres` extra | Not executed in this documentation task | Successful selected integration job at cited SHA | A PostgreSQL HTTP smoke lane exists; latest inspected run failed, so no fresh Azure verification claim |
 | MySQL | `mysql` extra | Not executed here | Successful selected integration job at cited SHA | No database-specific Azure lane found |
 | SQL Server | `mssql` extra plus OS ODBC driver | Not executed here | Successful selected integration job at cited SHA | No SQL Server Azure lane found |
