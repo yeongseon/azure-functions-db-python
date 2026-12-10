@@ -337,7 +337,7 @@ def orders_poll(timer: func.TimerRequest, events: list[RowChange], out: DbOut) -
 
 ## 异步处理器
 
-支持 `async def` 处理器。`azure-functions-db` 内部的 SQLAlchemy 操作以同步方式运行；当 `async` 处理器调用绑定（输入获取、`DbOut.set(...)`、轮询提交等）时，该包会通过 `asyncio.to_thread` 将阻塞调用卸载到工作线程，因此事件循环不会被阻塞。
+输入、输出和客户端注入支持 `async def` 处理器。读写通过 `asyncio.to_thread` 卸载同步 SQLAlchemy 操作，异步输出/客户端方法必须使用 `await`（例如 `await out.set(...)`）。直接调用同步客户端不会自动卸载操作。轮询是同步的，不属于此异步路径。
 
 该包内部**不**使用 SQLAlchemy `AsyncEngine`。如果需要完全原生的 asyncio 驱动（例如 `asyncpg`、`aiomysql`），请在绑定之外自行驱动它们。`azure-functions-db` 刻意只暴露单一的同步引擎路径，以保证各 dialect 的行为保持一致。
 
