@@ -4,7 +4,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/azure-functions-db.svg)](https://pypi.org/project/azure-functions-db/)
 [![Downloads](https://static.pepy.tech/badge/azure-functions-db/month)](https://pepy.tech/project/azure-functions-db)
-[![Python Version](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://pypi.org/project/azure-functions-db-python/)
+[![Python Version](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://pypi.org/project/azure-functions-db/)
 [![CI](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/ci-test.yml/badge.svg)](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/ci-test.yml)
 [![Release](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/publish.yml/badge.svg)](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/publish.yml)
 [![codecov](https://codecov.io/gh/yeongseon/azure-functions-db-python/branch/main/graph/badge.svg)](https://codecov.io/gh/yeongseon/azure-functions-db-python)
@@ -113,6 +113,13 @@ Created
 `out.set()` 会立即写入。以下旧示例可能滞后，请优先参考
 [最新英文首次运行指南](https://yeongseon.dev/azure-functions-python/db/getting-started/)和
 [数据库验证表](https://yeongseon.dev/azure-functions-python/db/30-database-operation-support/)。
+
+后续步骤（英文原文）：[客户端注入](docs/examples/client_injection.md) ·
+[轮询与交付限制](docs/24-polling-runtime-semantics.md) ·
+[每个工作进程的连接预算](docs/25-engine-provider-pooling.md#connection-lifecycle) ·
+[无密码连接的验证范围](docs/25-engine-provider-pooling.md#postgresql-entra-verification-boundary) ·
+[当前 API](docs/api.md) · [故障排除](docs/troubleshooting.md) · [支持](SUPPORT.md)。
+使用 `python -c 'from importlib.metadata import version; print(version("azure-functions-db"))'` 查看已安装版本。
 
 ### 该用哪个装饰器？
 
