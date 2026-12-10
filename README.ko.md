@@ -4,7 +4,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/azure-functions-db.svg)](https://pypi.org/project/azure-functions-db/)
 [![Downloads](https://static.pepy.tech/badge/azure-functions-db/month)](https://pepy.tech/project/azure-functions-db)
-[![Python Version](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://pypi.org/project/azure-functions-db-python/)
+[![Python Version](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://pypi.org/project/azure-functions-db/)
 [![CI](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/ci-test.yml/badge.svg)](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/ci-test.yml)
 [![Release](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/publish.yml/badge.svg)](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/publish.yml)
 [![codecov](https://codecov.io/gh/yeongseon/azure-functions-db-python/branch/main/graph/badge.svg)](https://codecov.io/gh/yeongseon/azure-functions-db-python)
@@ -114,6 +114,13 @@ Created
 `out.set()`이 즉시 쓰기를 수행합니다. 아래 기존 예제보다
 [최신 영어 첫 실행 가이드](https://yeongseon.dev/azure-functions-python/db/getting-started/)와
 [DB 검증 표](https://yeongseon.dev/azure-functions-python/db/30-database-operation-support/)를 우선하세요.
+
+다음 단계 (영어 원문): [클라이언트 주입](docs/examples/client_injection.md) ·
+[폴링과 전달 한계](docs/24-polling-runtime-semantics.md) ·
+[워커별 연결 예산](docs/25-engine-provider-pooling.md#connection-lifecycle) ·
+[암호 없는 연결의 검증 범위](docs/25-engine-provider-pooling.md#postgresql-entra-verification-boundary) ·
+[현재 API](docs/api.md) · [문제 해결](docs/troubleshooting.md) · [지원](SUPPORT.md).
+설치한 버전은 `python -c 'from importlib.metadata import version; print(version("azure-functions-db"))'`으로 확인하세요.
 
 ### 어떤 데코레이터를 써야 하나요?
 
@@ -331,7 +338,7 @@ def orders_poll(timer: func.TimerRequest, events: list[RowChange], out: DbOut) -
 
 ## 비동기 핸들러
 
-`async def` 핸들러가 지원됩니다. `azure-functions-db` 내부의 SQLAlchemy 작업은 동기 방식으로 실행되며, `async` 핸들러가 바인딩(입력 조회, `DbOut.set(...)`, 폴링 커밋 등)을 호출하면 패키지가 `asyncio.to_thread`를 통해 블로킹 호출을 워커 스레드로 오프로드하므로 이벤트 루프가 막히지 않습니다.
+입력, 출력 및 클라이언트 주입은 `async def` 핸들러를 지원합니다. 읽기와 쓰기는 동기 SQLAlchemy 작업을 `asyncio.to_thread`로 오프로드하며, 비동기 출력/클라이언트 메서드는 `await`해야 합니다(예: `await out.set(...)`). 동기 클라이언트를 직접 호출하면 자동으로 오프로드되지 않습니다. 폴링은 동기 방식이며 이 비동기 경로에 포함되지 않습니다.
 
 이 패키지는 내부적으로 SQLAlchemy `AsyncEngine`을 사용하지 **않습니다**. 완전한 네이티브 asyncio 드라이버(예: `asyncpg`, `aiomysql`)가 필요하다면 바인딩 외부에서 직접 다루세요. `azure-functions-db`는 모든 dialect에서 동작이 동일하게 유지되도록 의도적으로 단일 동기 엔진 경로만 노출합니다.
 

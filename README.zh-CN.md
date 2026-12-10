@@ -4,7 +4,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/azure-functions-db.svg)](https://pypi.org/project/azure-functions-db/)
 [![Downloads](https://static.pepy.tech/badge/azure-functions-db/month)](https://pepy.tech/project/azure-functions-db)
-[![Python Version](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://pypi.org/project/azure-functions-db-python/)
+[![Python Version](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://pypi.org/project/azure-functions-db/)
 [![CI](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/ci-test.yml/badge.svg)](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/ci-test.yml)
 [![Release](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/publish.yml/badge.svg)](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/publish.yml)
 [![codecov](https://codecov.io/gh/yeongseon/azure-functions-db-python/branch/main/graph/badge.svg)](https://codecov.io/gh/yeongseon/azure-functions-db-python)
@@ -113,6 +113,13 @@ Created
 `out.set()` 会立即写入。以下旧示例可能滞后，请优先参考
 [最新英文首次运行指南](https://yeongseon.dev/azure-functions-python/db/getting-started/)和
 [数据库验证表](https://yeongseon.dev/azure-functions-python/db/30-database-operation-support/)。
+
+后续步骤（英文原文）：[客户端注入](docs/examples/client_injection.md) ·
+[轮询与交付限制](docs/24-polling-runtime-semantics.md) ·
+[每个工作进程的连接预算](docs/25-engine-provider-pooling.md#connection-lifecycle) ·
+[无密码连接的验证范围](docs/25-engine-provider-pooling.md#postgresql-entra-verification-boundary) ·
+[当前 API](docs/api.md) · [故障排除](docs/troubleshooting.md) · [支持](SUPPORT.md)。
+使用 `python -c 'from importlib.metadata import version; print(version("azure-functions-db"))'` 查看已安装版本。
 
 ### 该用哪个装饰器？
 
@@ -330,7 +337,7 @@ def orders_poll(timer: func.TimerRequest, events: list[RowChange], out: DbOut) -
 
 ## 异步处理器
 
-支持 `async def` 处理器。`azure-functions-db` 内部的 SQLAlchemy 操作以同步方式运行；当 `async` 处理器调用绑定（输入获取、`DbOut.set(...)`、轮询提交等）时，该包会通过 `asyncio.to_thread` 将阻塞调用卸载到工作线程，因此事件循环不会被阻塞。
+输入、输出和客户端注入支持 `async def` 处理器。读写通过 `asyncio.to_thread` 卸载同步 SQLAlchemy 操作，异步输出/客户端方法必须使用 `await`（例如 `await out.set(...)`）。直接调用同步客户端不会自动卸载操作。轮询是同步的，不属于此异步路径。
 
 该包内部**不**使用 SQLAlchemy `AsyncEngine`。如果需要完全原生的 asyncio 驱动（例如 `asyncpg`、`aiomysql`），请在绑定之外自行驱动它们。`azure-functions-db` 刻意只暴露单一的同步引擎路径，以保证各 dialect 的行为保持一致。
 

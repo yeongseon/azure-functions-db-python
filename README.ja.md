@@ -4,7 +4,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/azure-functions-db.svg)](https://pypi.org/project/azure-functions-db/)
 [![Downloads](https://static.pepy.tech/badge/azure-functions-db/month)](https://pepy.tech/project/azure-functions-db)
-[![Python Version](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://pypi.org/project/azure-functions-db-python/)
+[![Python Version](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://pypi.org/project/azure-functions-db/)
 [![CI](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/ci-test.yml/badge.svg)](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/ci-test.yml)
 [![Release](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/publish.yml/badge.svg)](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/publish.yml)
 [![codecov](https://codecov.io/gh/yeongseon/azure-functions-db-python/branch/main/graph/badge.svg)](https://codecov.io/gh/yeongseon/azure-functions-db-python)
@@ -114,6 +114,13 @@ Created
 `out.set()` が即座に書き込みます。以下の既存例より
 [最新の英語クイックスタート](https://yeongseon.dev/azure-functions-python/db/getting-started/)と
 [DB 検証表](https://yeongseon.dev/azure-functions-python/db/30-database-operation-support/)を優先してください。
+
+次のステップ（英語原文）: [クライアント注入](docs/examples/client_injection.md) ·
+[ポーリングと配信の制約](docs/24-polling-runtime-semantics.md) ·
+[ワーカーごとの接続予算](docs/25-engine-provider-pooling.md#connection-lifecycle) ·
+[パスワードレス接続の検証範囲](docs/25-engine-provider-pooling.md#postgresql-entra-verification-boundary) ·
+[現在の API](docs/api.md) · [トラブルシューティング](docs/troubleshooting.md) · [サポート](SUPPORT.md)。
+インストール済みバージョンは `python -c 'from importlib.metadata import version; print(version("azure-functions-db"))'` で確認できます。
 
 ### どのデコレーターを使うべきか？
 
@@ -331,7 +338,7 @@ def orders_poll(timer: func.TimerRequest, events: list[RowChange], out: DbOut) -
 
 ## 非同期ハンドラー
 
-`async def` ハンドラーがサポートされています。`azure-functions-db` 内部の SQLAlchemy 操作は同期的に実行され、`async` ハンドラーがバインディング（入力取得、`DbOut.set(...)`、ポーリングコミットなど）を呼び出すと、パッケージは `asyncio.to_thread` を介してブロッキング呼び出しをワーカースレッドにオフロードするため、イベントループはブロックされません。
+入力、出力、クライアント注入は `async def` ハンドラーをサポートします。読み書きでは同期 SQLAlchemy 操作を `asyncio.to_thread` でオフロードし、非同期の出力/クライアントメソッドには `await` が必要です（例: `await out.set(...)`）。同期クライアントを直接呼び出しても自動的にはオフロードされません。ポーリングは同期処理であり、この非同期経路には含まれません。
 
 このパッケージは内部で SQLAlchemy `AsyncEngine` を使用し**ません**。完全なネイティブ asyncio ドライバー（例: `asyncpg`、`aiomysql`）が必要な場合は、バインディングの外で自分で扱ってください。`azure-functions-db` は dialect 間で挙動を揃えるため、意図的に同期エンジンの単一経路のみを公開しています。
 

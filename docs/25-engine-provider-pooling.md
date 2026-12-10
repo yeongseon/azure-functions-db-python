@@ -398,6 +398,100 @@ and [connection pooling](https://docs.sqlalchemy.org/en/20/core/pooling.html).
 
 ---
 
+## Async execution and executor capacity
+
+Async bindings still use a **synchronous SQLAlchemy Engine and driver**. The
+`input` wrapper offloads its read with `asyncio.to_thread`; async output/client
+proxies offload individual operations. This queues work on the event loop's
+default executor before a database connection is checked out. A queued call is
+not a free connection, and awaiting it does not make the driver native async.
+Direct calls on a synchronous `DbReader` or `DbWriter` do not offload themselves.
+Polling handlers remain synchronous; `@db.trigger` rejects `async def`.
+
+There are separate capacity limits:
+
+| Resource | Scope and consequence |
+| --- | --- |
+| Functions synchronous invocation executor | `PYTHON_THREADPOOL_THREAD_COUNT` controls synchronous handler dispatch; it is not a sizing contract for the event loop's default executor. |
+| Event-loop default executor | Shared by `to_thread` calls and other application users; saturation queues work even when database connections are idle. Do not assume its thread count from a Functions setting. |
+| Database pool | With QueuePool, concurrent checkouts per engine are bounded by `pool_size + max_overflow`; waiting for a checkout occupies an executor thread. |
+| Async writer transaction | Each active `async with writer.transaction()` creates a dedicated single-thread executor and retains its connection until exit. Calls on its yielded proxy serialize; budget these threads and connections separately. |
+
+Bound application fan-out **before calling the decorated function**. A gate
+inside an `@db.input` handler is too late: the wrapper has already fetched data.
+For the async version of the existing reader, a process-local admission fragment
+is:
+
+```python
+import asyncio
+
+read_slots = asyncio.Semaphore(4)
+
+
+async def bounded_read() -> list[dict]:
+    async with read_slots:
+        return await list_users()
+```
+
+Here `list_users` must be an `async def` input binding, with the same explicit
+provider as the quickstart. Create the gate once per worker/event loop, not per
+invocation; in a Function App, keep it outside the decorated helper and await
+`bounded_read()` from the outer async handler. This bounds admitted operations,
+not the number of waiting HTTP requests. Apply host/trigger admission limits as
+well; do not create an unbounded task list from untrusted input. Cancelling an
+await does not stop SQL already executing in a thread: configure driver/query
+timeouts and idempotent writes rather than treating cancellation as rollback.
+
+For illustration, assume **two instances, two workers per instance, one engine
+per worker**, a four-slot gate, at least four available default-executor threads
+per worker, `pool_size=4`, and `max_overflow=0`. This path admits at most sixteen
+concurrent operations across that fleet, with a potential sixteen pooled
+connections. Additional engines, ungated functions and transaction executors
+invalidate that budget; scale-out multiplies it. These are assumptions, not
+Azure defaults or a production preset. Do not replace the host's executor from
+an invocation merely to reproduce a local benchmark.
+
+### What to measure before considering native async
+
+Measure admission wait, executor queue wait, pool checkout wait, SQL latency,
+total latency, thread count and active connections under your real query mix.
+The local profile below exercises published-wheel async reads and an explicit
+executor; it does not measure Azure latency or certify a remote database.
+
+Captured on 2026-12-11 using Python 3.11.15, published `azure-functions-db`
+0.9.1 and SQLAlchemy 2.1.10: one process, one event loop, four explicitly
+configured executor threads, one file-backed SQLite engine (`pool_size=4`,
+`max_overflow=0`), one warmed parameterized single-row input read, then 200
+concurrently scheduled reads. Latency includes admission wait; the 200 tasks
+are a fixed local load, not a recommended unbounded request pattern.
+
+| Admission slots | Elapsed | Median / p95 completion latency | Peak checked-out connections | Observed DB threads |
+| --- | --- | --- | --- | --- |
+| 1 | 64.6 ms | 32.3 / 59.0 ms | 1 | 2 |
+| 4 | 69.0 ms | 33.4 / 62.7 ms | 4 | 4 |
+
+Every result matched the expected row. Increasing concurrency consumed more
+connections/threads without improving this tiny local query's throughput.
+One admission slot does not imply thread affinity: sequential offloads can
+run on different default-executor threads.
+Timings are illustrative, machine-dependent and not a performance guarantee;
+remote SQL, executor and pool wait need separate production measurements.
+
+Native async might add value when sustained I/O concurrency makes executor
+queueing/thread memory significant after bounding fan-out and tuning pools.
+It is **not implemented by this package**. An optional path would need an
+async-compatible SQLAlchemy dialect/driver (for example asyncpg or psycopg's
+async path), async engine/pool lifecycle, equivalent row/error behavior and
+transaction commit/rollback/cancellation tests. In particular it must preserve
+the existing transaction's single-connection serialization and cannot just
+replace `create_engine` while keeping synchronous clients. SQLite microbenchmark
+throughput alone does not justify adding it.
+
+Sources: [Functions Python performance](https://learn.microsoft.com/azure/azure-functions/python-scale-performance-reference),
+[Python to_thread](https://docs.python.org/3/library/asyncio-task.html#asyncio.to_thread)
+and [SQLAlchemy async prerequisites](https://docs.sqlalchemy.org/en/20/orm/extensions/asyncio.html).
+Implementation: `decorator/bindings.py` and `decorator/async_proxies.py`.
+
 ## 5. Per-dialect `engine_kwargs` snippets
 
 ### 5.1 PostgreSQL (psycopg)
@@ -418,6 +512,106 @@ DbConfig(
     },
 )
 ```
+
+### PostgreSQL Entra verification boundary
+
+**Not verified as an end-to-end authentication configuration for this package.**
+Microsoft documents Entra authentication for Azure Database for PostgreSQL
+Flexible Server. A SQLAlchemy connection hook can supply the token at physical
+connection creation. Neither dialect availability nor an offline hook check
+proves that a Function App identity can authenticate to your database. The
+existing [Azure SQL example](examples/managed_identity_mssql.md) uses pyodbc's
+token attribute; do **not** copy that attribute to PostgreSQL.
+
+Verified from source and official documentation:
+
+- The package's `postgres` extra requires `psycopg[binary]>=3.1`; SQLAlchemy is
+  `>=2.0`. Azure Identity is a separate dependency, not included in that extra.
+  No minimum Azure Identity version is certified here; record and validate the
+  version you install with your chosen credential.
+- In Azure public cloud the PostgreSQL resource audience is
+  `https://ossrdbms-aad.database.windows.net`; Azure Identity's `get_token`
+  request uses `https://ossrdbms-aad.database.windows.net/.default`. The access
+  token is passed as the PostgreSQL **password**, not as a SQL Server ODBC
+  attribute. Other clouds need their own documented audience.
+- An Entra administrator must enable server authentication and map the actual
+  application principal to a database role. Use the official
+  [managed identity role setup](https://learn.microsoft.com/azure/postgresql/security/security-connect-with-managed-identity)
+  rather than `CREATE ROLE` alone; grant only required schema/table/sequence
+  privileges, and do not run the application as the Entra administrator.
+- `DefaultAzureCredential` is used in Microsoft's Python quickstart. A local
+  developer sign-in and the deployed managed identity are different principals;
+  success with one does not verify the other's permissions or credential chain.
+- Tokens expire. Microsoft's authentication guide describes a 5–60 minute
+  validity range; do not assume one hour or hardcode a token into `DB_URL` at
+  import time. Call the reusable credential for every **new physical
+  connection** (it may return a cached, still-valid token). Pool checkout of an
+  existing connection does not rerun authentication. Recycling/pre-ping are not
+  token refresh timers and do not interrupt a checked-out transaction.
+
+Install only the PostgreSQL driver extra and the separate credential package:
+
+```bash
+python -m pip install "azure-functions-db[postgres]" azure-identity
+```
+
+For role setup, an authorized Entra administrator connects to the existing
+server's **`postgres` database** and follows Microsoft's principal-mapping step:
+
+```sql
+SELECT * FROM pgaadauth_create_principal('<identity_name>', false, false);
+```
+
+Replace the placeholder with the intended identity's name; the application uses
+the mapped role name as its username. This is administrator setup, not SQL to
+run from the Function App. Mapping alone does not grant application-table
+access: the administrator must grant the required privileges in the target
+database. This step is documented from Microsoft, **not executed here**.
+
+The following is a **connection-hook fragment**, not a deployable app or a
+verified Azure login. It needs an existing `provider`, the exact `DbConfig`
+passed to your bindings, and a reusable synchronous `credential` with
+`get_token(scope)` (for example, `from azure.identity import DefaultAzureCredential`
+and `credential = DefaultAzureCredential()`, with identity selection configured
+for your environment). Use a
+password-free `postgresql+psycopg` URL, the mapped role's exact username and
+operator-verified TLS settings. Register once, before the engine's first use:
+
+```python
+from sqlalchemy import event
+
+engine = provider.get_engine(config)
+
+
+@event.listens_for(engine, "do_connect")
+def provide_postgres_token(dialect, connection_record, cargs, cparams) -> None:
+    cparams["password"] = credential.get_token(
+        "https://ossrdbms-aad.database.windows.net/.default"
+    ).token
+```
+
+Keep the credential alive while the pool can reconnect; close it only after
+disposing the provider at application shutdown. Registering on one engine does
+not configure other cache entries or engines recreated after disposal. Never
+log tokens, connection arguments, or credential-bearing URLs; keep SQL echo and
+driver authentication diagnostics off while handling real tokens.
+
+**Local verification only (2026-12-11):** the fragment above was executed with
+published package 0.9.1, SQLAlchemy 2.1.10, psycopg 3.3.10, a fake credential and
+intercepted psycopg connect calls. Two successive physical connection attempts
+requested the exact PostgreSQL scope and received distinct password parameters;
+TLS parameters were retained, no network call occurred and no tokens were logged.
+The interception stopped before login, so this does not verify token issuance,
+TLS, role mapping, database login, pooled reconnect after real expiry, network
+reachability, or system/user-assigned identity selection. Those require a
+separately authorized run against an existing Azure environment; no
+Azure resources were provisioned or accessed for this work.
+
+Official references: [Microsoft Python connection quickstart](https://learn.microsoft.com/azure/postgresql/connectivity/connect-python),
+[Entra configuration and token lifetime](https://learn.microsoft.com/azure/postgresql/security/security-entra-configure),
+and [SQLAlchemy dynamic authentication tokens](https://docs.sqlalchemy.org/en/20/core/engines.html#generating-dynamic-authentication-tokens).
+Do not treat this section as an addition to the
+[database verification matrix](30-database-operation-support.md).
 
 ### 5.2 MySQL (PyMySQL)
 
