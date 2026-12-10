@@ -134,6 +134,10 @@ serverless app to a remote database, budget connections across workers and
 instances; engine reuse is only inside one process. For passwordless Azure SQL,
 see the existing [managed identity example](examples/managed_identity_mssql.md).
 That remote setup was not executed for this quickstart.
+For PostgreSQL, read the [Entra verification boundary](25-engine-provider-pooling.md#postgresql-entra-verification-boundary)
+before adapting authentication; it is not a verified Azure login recipe.
+For async handlers, read [executor capacity](25-engine-provider-pooling.md#async-execution-and-executor-capacity)
+before adding concurrent database calls.
 
 ## Optional: Trigger for change detection
 

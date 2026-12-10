@@ -589,7 +589,14 @@ This package does **not** implement a native Azure Functions trigger extension. 
 
 ## Async handlers
 
-`async def` handlers are supported. SQLAlchemy operations inside `azure-functions-db` run synchronously; when an `async` handler invokes a binding (input fetch, `DbOut.set(...)`, polling commit, etc.) the package offloads the blocking call to a worker thread via `asyncio.to_thread`, so the event loop is not blocked.
+For bounded fan-out, executor queues and per-worker connection budgets, see
+[async execution and executor capacity](docs/25-engine-provider-pooling.md#async-execution-and-executor-capacity).
+
+`async def` handlers are supported for input, output and client injection.
+Their reads and writes use synchronous SQLAlchemy operations offloaded through
+`asyncio.to_thread`; async output/client methods must be awaited (for example
+`await out.set(...)`). Direct synchronous clients do not offload themselves.
+Polling is synchronous and is not part of this async path.
 
 This package does **not** use SQLAlchemy `AsyncEngine` internally. If you need fully native asyncio drivers (e.g. `asyncpg`, `aiomysql`), drive them yourself outside the binding — `azure-functions-db` deliberately exposes a single sync engine path so behavior across dialects stays identical.
 
