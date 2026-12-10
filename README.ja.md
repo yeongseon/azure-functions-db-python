@@ -338,7 +338,7 @@ def orders_poll(timer: func.TimerRequest, events: list[RowChange], out: DbOut) -
 
 ## 非同期ハンドラー
 
-`async def` ハンドラーがサポートされています。`azure-functions-db` 内部の SQLAlchemy 操作は同期的に実行され、`async` ハンドラーがバインディング（入力取得、`DbOut.set(...)`、ポーリングコミットなど）を呼び出すと、パッケージは `asyncio.to_thread` を介してブロッキング呼び出しをワーカースレッドにオフロードするため、イベントループはブロックされません。
+入力、出力、クライアント注入は `async def` ハンドラーをサポートします。読み書きでは同期 SQLAlchemy 操作を `asyncio.to_thread` でオフロードし、非同期の出力/クライアントメソッドには `await` が必要です（例: `await out.set(...)`）。同期クライアントを直接呼び出しても自動的にはオフロードされません。ポーリングは同期処理であり、この非同期経路には含まれません。
 
 このパッケージは内部で SQLAlchemy `AsyncEngine` を使用し**ません**。完全なネイティブ asyncio ドライバー（例: `asyncpg`、`aiomysql`）が必要な場合は、バインディングの外で自分で扱ってください。`azure-functions-db` は dialect 間で挙動を揃えるため、意図的に同期エンジンの単一経路のみを公開しています。
 
