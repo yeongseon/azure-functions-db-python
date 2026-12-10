@@ -4,7 +4,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/azure-functions-db.svg)](https://pypi.org/project/azure-functions-db/)
 [![Downloads](https://static.pepy.tech/badge/azure-functions-db/month)](https://pepy.tech/project/azure-functions-db)
-[![Python Version](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://pypi.org/project/azure-functions-db-python/)
+[![Python Version](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://pypi.org/project/azure-functions-db/)
 [![CI](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/ci-test.yml/badge.svg)](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/ci-test.yml)
 [![Release](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/publish.yml/badge.svg)](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/publish.yml)
 [![codecov](https://codecov.io/gh/yeongseon/azure-functions-db-python/branch/main/graph/badge.svg)](https://codecov.io/gh/yeongseon/azure-functions-db-python)
@@ -114,6 +114,13 @@ Created
 `out.set()`이 즉시 쓰기를 수행합니다. 아래 기존 예제보다
 [최신 영어 첫 실행 가이드](https://yeongseon.dev/azure-functions-python/db/getting-started/)와
 [DB 검증 표](https://yeongseon.dev/azure-functions-python/db/30-database-operation-support/)를 우선하세요.
+
+다음 단계 (영어 원문): [클라이언트 주입](docs/examples/client_injection.md) ·
+[폴링과 전달 한계](docs/24-polling-runtime-semantics.md) ·
+[워커별 연결 예산](docs/25-engine-provider-pooling.md#connection-lifecycle) ·
+[암호 없는 연결의 검증 범위](docs/25-engine-provider-pooling.md#postgresql-entra-verification-boundary) ·
+[현재 API](docs/api.md) · [문제 해결](docs/troubleshooting.md) · [지원](SUPPORT.md).
+설치한 버전은 `python -c 'from importlib.metadata import version; print(version("azure-functions-db"))'`으로 확인하세요.
 
 ### 어떤 데코레이터를 써야 하나요?
 
