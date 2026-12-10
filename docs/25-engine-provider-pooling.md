@@ -549,10 +549,31 @@ Verified from source and official documentation:
   existing connection does not rerun authentication. Recycling/pre-ping are not
   token refresh timers and do not interrupt a checked-out transaction.
 
+Install only the PostgreSQL driver extra and the separate credential package:
+
+```bash
+python -m pip install "azure-functions-db[postgres]" azure-identity
+```
+
+For role setup, an authorized Entra administrator connects to the existing
+server's **`postgres` database** and follows Microsoft's principal-mapping step:
+
+```sql
+SELECT * FROM pgaadauth_create_principal('<identity_name>', false, false);
+```
+
+Replace the placeholder with the intended identity's name; the application uses
+the mapped role name as its username. This is administrator setup, not SQL to
+run from the Function App. Mapping alone does not grant application-table
+access: the administrator must grant the required privileges in the target
+database. This step is documented from Microsoft, **not executed here**.
+
 The following is a **connection-hook fragment**, not a deployable app or a
 verified Azure login. It needs an existing `provider`, the exact `DbConfig`
 passed to your bindings, and a reusable synchronous `credential` with
-`get_token(scope)` (for example the official credential above). Use a
+`get_token(scope)` (for example, `from azure.identity import DefaultAzureCredential`
+and `credential = DefaultAzureCredential()`, with identity selection configured
+for your environment). Use a
 password-free `postgresql+psycopg` URL, the mapped role's exact username and
 operator-verified TLS settings. Register once, before the engine's first use:
 
@@ -582,8 +603,8 @@ requested the exact PostgreSQL scope and received distinct password parameters;
 TLS parameters were retained, no network call occurred and no tokens were logged.
 The interception stopped before login, so this does not verify token issuance,
 TLS, role mapping, database login, pooled reconnect after real expiry, network
-reachability, or system/user-assigned identity selection. Those remain blocked
-pending a separately authorized run against an existing Azure environment; no
+reachability, or system/user-assigned identity selection. Those require a
+separately authorized run against an existing Azure environment; no
 Azure resources were provisioned or accessed for this work.
 
 Official references: [Microsoft Python connection quickstart](https://learn.microsoft.com/azure/postgresql/connectivity/connect-python),
