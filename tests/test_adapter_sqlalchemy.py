@@ -22,7 +22,8 @@ from sqlalchemy import (
     insert,
 )
 
-from azure_functions_db.adapter.sqlalchemy import SqlAlchemySource, _resolve_env_vars
+from azure_functions_db.adapter.sqlalchemy import SqlAlchemySource
+from azure_functions_db.core.errors import ConfigurationError
 from azure_functions_db.core.types import SourceDescriptor
 from azure_functions_db.trigger.errors import FetchError, SourceConfigurationError
 from azure_functions_db.trigger.runner import SourceAdapter
@@ -173,8 +174,9 @@ class TestSqlAlchemySourceConstructor:
         assert src.source_descriptor.name.startswith("query_")
 
     def test_empty_url_raises(self) -> None:
-        with pytest.raises(SourceConfigurationError, match="url must not be empty"):
+        with pytest.raises(SourceConfigurationError, match="url must not be empty") as exc_info:
             _make_source(url="")
+        assert isinstance(exc_info.value.__cause__, ConfigurationError)
 
     def test_both_table_and_query_raises(self) -> None:
         with pytest.raises(SourceConfigurationError, match="not both"):
@@ -216,9 +218,11 @@ class TestSqlAlchemySourceConstructor:
             src = _make_source(url="%TEST_DB_URL%")
             assert src.source_descriptor.kind == "sqlalchemy"
 
-    def test_env_var_missing_raises(self) -> None:
-        with pytest.raises(SourceConfigurationError, match="not set"):
+    def test_env_var_missing_raises(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("NONEXISTENT_VAR_12345", raising=False)
+        with pytest.raises(SourceConfigurationError, match="not set") as exc_info:
             _make_source(url="%NONEXISTENT_VAR_12345%")
+        assert isinstance(exc_info.value.__cause__, ConfigurationError)
 
     def test_env_var_partial_pattern_not_resolved(self) -> None:
         src = _make_source(url="sqlite:///:memory:")
@@ -269,27 +273,6 @@ class TestSqlAlchemySourceConstructor:
     def test_invalid_url_raises_source_config_error(self) -> None:
         with pytest.raises(SourceConfigurationError, match="Invalid database URL"):
             _make_source(url="not-a-valid-url-at-all")
-
-
-class TestResolveEnvVars:
-    def test_no_pattern_returns_value(self) -> None:
-        assert _resolve_env_vars("sqlite:///:memory:") == "sqlite:///:memory:"
-
-    def test_resolves_env_var(self) -> None:
-        with patch.dict(os.environ, {"MY_URL": "postgres://host/db"}):
-            assert _resolve_env_vars("%MY_URL%") == "postgres://host/db"
-
-    def test_missing_env_var_raises(self) -> None:
-        with pytest.raises(SourceConfigurationError, match="not set"):
-            _resolve_env_vars("%MISSING_VAR_XYZ%")
-
-    def test_partial_pattern_resolved(self) -> None:
-        with patch.dict(os.environ, {"VAR": "resolved"}):
-            assert _resolve_env_vars("prefix_%VAR%") == "prefix_resolved"
-
-    def test_embedded_pattern_resolved(self) -> None:
-        with patch.dict(os.environ, {"DB": "mydb"}):
-            assert _resolve_env_vars("sqlite:///%DB%/extra") == "sqlite:///mydb/extra"
 
 
 class TestSqlAlchemySourceFetch:
