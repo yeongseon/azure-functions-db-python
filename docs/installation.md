@@ -1,3 +1,7 @@
+---
+description: Install the experimental Azure Functions DB package, check Python and SQLAlchemy requirements, and choose optional database-driver extras.
+---
+
 # Installation
 
 `azure-functions-db-python` targets the **Azure Functions Python v2 programming model**.

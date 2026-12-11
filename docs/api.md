@@ -1,3 +1,7 @@
+---
+description: Browse the experimental Azure Functions DB API generated from source, with links to the Python API contract and published-package quickstart.
+---
+
 # API Reference
 
 !!! warning "Experimental; source/main reference"

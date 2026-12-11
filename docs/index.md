@@ -1,3 +1,7 @@
+---
+description: Explore experimental SQLAlchemy-based input, output, client injection, and timer-driven polling wrappers for Azure Functions Python v2.
+---
+
 # Azure Functions DB
 
 SQLAlchemy-based database integration for **Azure Functions Python v2**:

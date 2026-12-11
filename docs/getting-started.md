@@ -1,3 +1,7 @@
+---
+description: Run a no-cloud SQLite quickstart with the published Azure Functions DB package to exercise input and output wrappers without a Functions host.
+---
+
 # Getting Started
 
 !!! warning "Experimental — not production-ready"
