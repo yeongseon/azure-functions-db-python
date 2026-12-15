@@ -13,11 +13,11 @@ HATCH := $(VENV_DIR)/bin/hatch
 REQUIRE_UV = command -v "$(UV)" >/dev/null || { echo "uv is required to run bootstrap; install it from https://docs.astral.sh/uv/getting-started/installation/" >&2; exit 1; }
 
 # Idempotent: the virtual environment is created only while its interpreter is missing and Hatch is
-# installed only while it is not executable. uv does not put pip in the environment, does not
-# download an interpreter here, and is never upgraded by a target.
+# installed only while it is not an executable regular file. uv does not put pip in the environment,
+# does not download an interpreter here, and is never upgraded by a target.
 .PHONY: bootstrap
 bootstrap:
-	@if [ ! -x "$(HATCH)" ]; then \
+	@if [ ! -f "$(HATCH)" ] || [ ! -x "$(HATCH)" ]; then \
 	$(REQUIRE_UV) || exit $$?; \
 	if [ ! -x "$(PYTHON)" ]; then \
 		echo "Creating virtual environment..."; \

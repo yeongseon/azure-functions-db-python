@@ -82,10 +82,17 @@ def test_fresh_bootstrap_builds_the_venv_from_the_bootstrap_interpreter() -> Non
 
 
 @pytest.mark.skipif(shutil.which("make") is None, reason="make is unavailable")
-def test_bootstrap_without_uv_fails_clearly_before_creating_anything(tmp_path: Path) -> None:
-    # Given a checkout with no Hatch and no uv.
+@pytest.mark.parametrize("hatch_is_directory", [False, True])
+def test_bootstrap_without_uv_fails_clearly_before_creating_anything(
+    tmp_path: Path, hatch_is_directory: bool
+) -> None:
+    # Given a checkout with no usable Hatch and no uv.
     root = Path(__file__).resolve().parents[1]
     shutil.copyfile(root / "Makefile", tmp_path / "Makefile")
+
+    if hatch_is_directory:
+        (tmp_path / ".venv" / "bin" / "hatch").mkdir(parents=True)
+    before = sorted(tmp_path.rglob("*"))
 
     # When bootstrap runs with an unresolvable uv.
     result = subprocess.run(
@@ -99,4 +106,4 @@ def test_bootstrap_without_uv_fails_clearly_before_creating_anything(tmp_path: P
     # Then it stops with an actionable message and leaves no environment behind.
     assert result.returncode != 0
     assert "uv is required" in result.stderr
-    assert not (tmp_path / ".venv").exists()
+    assert sorted(tmp_path.rglob("*")) == before
