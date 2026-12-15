@@ -1,17 +1,30 @@
 VENV_DIR := .venv
+# PYTHON is the interpreter *inside* the virtual environment, which bootstrap creates. It is not a
+# way to choose the interpreter that builds it: BOOTSTRAP_PYTHON is (for example
+# `make install BOOTSTRAP_PYTHON=python3.11`). Hatch picks the interpreter of its own default
+# environment (Python 3.11, see [tool.hatch.envs.default] in pyproject.toml).
+BOOTSTRAP_PYTHON ?= python3
 PYTHON := $(VENV_DIR)/bin/python
-PIP := $(VENV_DIR)/bin/pip
+UV ?= uv
 HATCH := $(VENV_DIR)/bin/hatch
 
+# uv creates the bootstrap environment and installs Hatch into it. It is required only on the
+# branches that create or install something, so a checkout that already has Hatch needs no uv.
+REQUIRE_UV = command -v "$(UV)" >/dev/null || { echo "uv is required to run bootstrap; install it from https://docs.astral.sh/uv/getting-started/installation/" >&2; exit 1; }
+
+# Idempotent: the virtual environment is created only while its interpreter is missing and Hatch is
+# installed only while it is not executable. uv does not put pip in the environment, does not
+# download an interpreter here, and is never upgraded by a target.
 .PHONY: bootstrap
 bootstrap:
 	@if [ ! -x "$(HATCH)" ]; then \
+	$(REQUIRE_UV) || exit $$?; \
 	if [ ! -x "$(PYTHON)" ]; then \
 		echo "Creating virtual environment..."; \
-		python3 -m venv "$(VENV_DIR)" || exit $$?; \
+		"$(UV)" venv --no-python-downloads --allow-existing --python "$(BOOTSTRAP_PYTHON)" "$(VENV_DIR)" || exit $$?; \
 	fi; \
 	echo "Installing Hatch in virtual environment..."; \
-	$(PIP) install hatch; \
+	"$(UV)" pip install --python "$(PYTHON)" hatch || exit $$?; \
 	fi
 
 .PHONY: ensure-hatch
@@ -159,7 +172,7 @@ docs-serve: ensure-hatch
 .PHONY: doctor
 doctor:
 	@echo "Python version:" && $(PYTHON) --version
-	@echo "Installed packages:" && $(HATCH) env run pip list || echo "No hatch environment found"
+	@echo "Installed packages:" && $(HATCH) run python -c "import importlib.metadata as m; [print(d.metadata['Name'], d.version) for d in m.distributions()]" || echo "No hatch environment found"
 	@echo "Pre-commit hook installed:"
 	@if [ -f .git/hooks/pre-commit ]; then echo yes; else echo no; fi
 
