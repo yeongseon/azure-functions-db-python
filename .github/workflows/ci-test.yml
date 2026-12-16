@@ -229,7 +229,23 @@ jobs:
       - name: Install minimum runtime and development dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install "azure-functions==1.21.0" "sqlalchemy==2.0.0" "azure-storage-blob==12.28.0"
+          # Pin each runtime dependency to the lower bound declared in pyproject.toml,
+          # so the declared floor and the tested floor cannot diverge.
+          python - <<'PY' > /tmp/min-pins.txt
+          import re
+          import tomllib
+
+          with open("pyproject.toml", "rb") as f:
+              declared = tomllib.load(f)["project"]["dependencies"]
+          pins = {}
+          for spec in declared:
+              name, floor = re.match(r"([A-Za-z0-9_.-]+)\s*>=\s*([0-9][0-9A-Za-z.]*)", spec).groups()
+              pins.setdefault(name, floor)
+          for name in ("azure-functions", "sqlalchemy", "azure-storage-blob"):
+              print(f"{name}=={pins[name]}")
+          PY
+          cat /tmp/min-pins.txt
+          pip install -r /tmp/min-pins.txt
           pip install -e ".[dev]"
 
       - name: Assert declared runtime dependency floors are resolved
