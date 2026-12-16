@@ -229,21 +229,26 @@ jobs:
       - name: Install minimum runtime and development dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install "azure-functions==1.21.0" "sqlalchemy==2.0.0"
+          pip install "azure-functions==1.21.0" "sqlalchemy==2.0.0" "azure-storage-blob==12.28.0"
           pip install -e ".[dev]"
 
       - name: Assert declared runtime dependency floors are resolved
         run: |
-          pip show azure-functions sqlalchemy azure-functions-db
+          pip show azure-functions sqlalchemy azure-storage-blob azure-functions-db
           python - <<'PY'
           from importlib.metadata import version
 
           resolved = {
               "azure-functions": version("azure-functions"),
               "sqlalchemy": version("sqlalchemy"),
+              "azure-storage-blob": version("azure-storage-blob"),
           }
           print(f"resolved dependencies={resolved}")
-          assert resolved == {"azure-functions": "1.21.0", "sqlalchemy": "2.0.0"}
+          assert resolved == {
+              "azure-functions": "1.21.0",
+              "sqlalchemy": "2.0.0",
+              "azure-storage-blob": "12.28.0",
+          }
           PY
 
       - name: Run full suite against minimum runtime dependencies

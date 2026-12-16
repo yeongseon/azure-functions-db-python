@@ -31,7 +31,7 @@ dependencies = [
     "azure-functions>=1.21.0,<2.0.0; python_version < '3.13'",
     "azure-functions>=1.21.0,<3.0.0; python_version >= '3.13'",
     "sqlalchemy>=2.0",
-    "azure-storage-blob>=12.21.0",
+    "azure-storage-blob>=12.28.0",
     "pydantic>=2.7",
 ]
 
