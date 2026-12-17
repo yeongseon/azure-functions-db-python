@@ -423,15 +423,34 @@ jobs:
       - name: Install Functions host, Azurite, and checkout package
         run: |
           npm install --global azure-functions-core-tools@4 --unsafe-perm true
+          func --version
           python -m venv tests/host_smoke/.venv
           tests/host_smoke/.venv/bin/python -m pip install --upgrade pip
           tests/host_smoke/.venv/bin/python -m pip install .
 
       - name: Run real Functions host smoke
         run: |
+          npx --yes azurite --version
           npx --yes azurite --silent > "$RUNNER_TEMP/azurite.log" 2>&1 &
           azurite_pid=$!
           trap 'kill "$azurite_pid" 2>/dev/null || true' EXIT
+
+          ready=false
+          for _ in $(seq 1 60); do
+            if (echo > /dev/tcp/127.0.0.1/10000) 2>/dev/null; then
+              ready=true
+              break
+            fi
+            if ! kill -0 "$azurite_pid" 2>/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then
+            cat "$RUNNER_TEMP/azurite.log"
+            echo "::error::Azurite did not accept connections on port 10000"
+            exit 1
+          fi
 
           cd tests/host_smoke
           export PATH="$PWD/.venv/bin:$PATH"
@@ -448,6 +467,16 @@ jobs:
               break
             fi
             sleep 2
+          done
+
+          # Stopping the host while the invocation that logged the marker is still
+          # running reports that invocation as Failed; wait for it to finish first.
+          for _ in {1..15}; do
+            if [ "$observed" != true ] \
+              || grep -Eq "Executed 'Functions\.db_trigger_host_smoke' \((Succeeded|Failed)" "$RUNNER_TEMP/host-smoke.log"; then
+              break
+            fi
+            sleep 1
           done
 
           kill "$host_pid" 2>/dev/null || true
