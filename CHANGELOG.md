@@ -1,6 +1,13 @@
 # Changelog
 
 All notable changes to this project will be documented in this file.
+## [0.9.2](https://github.com/yeongseon/azure-functions-db-python/compare/v0.9.1...v0.9.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* **deps:** raise azure-storage-blob minimum so local development storage works ([#614](https://github.com/yeongseon/azure-functions-db-python/issues/614)) ([8d366b5](https://github.com/yeongseon/azure-functions-db-python/commit/8d366b53604a449116d305590542274cb642fe0b))
+
 ## [0.9.1](https://github.com/yeongseon/azure-functions-db-python/compare/v0.9.0...v0.9.1) (2026-12-02)
 
 
