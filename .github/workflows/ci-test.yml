@@ -469,6 +469,16 @@ jobs:
             sleep 2
           done
 
+          # Stopping the host while the invocation that logged the marker is still
+          # running reports that invocation as Failed; wait for it to finish first.
+          for _ in {1..15}; do
+            if [ "$observed" != true ] \
+              || grep -Eq "Executed 'Functions\.db_trigger_host_smoke' \((Succeeded|Failed)" "$RUNNER_TEMP/host-smoke.log"; then
+              break
+            fi
+            sleep 1
+          done
+
           kill "$host_pid" 2>/dev/null || true
           wait "$host_pid" 2>/dev/null || true
           cat "$RUNNER_TEMP/host-smoke.log"
