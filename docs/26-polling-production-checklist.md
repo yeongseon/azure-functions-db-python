@@ -1,5 +1,11 @@
 # Production Checklist — Polling Trigger
 
+!!! warning "Experimental evaluation only"
+    Completing this historical checklist does not certify production readiness.
+    The project remains experimental. Review the current
+    [failure guarantees](24-polling-runtime-semantics.md) and
+    [database evidence](30-database-operation-support.md).
+
 This page is the **pre-deployment checklist** for running `db.trigger` /
 `PollTrigger` in production. It is the operator-runnable companion to
 [Polling Runtime & Failure Scenarios](24-polling-runtime-semantics.md) and

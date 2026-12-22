@@ -1,8 +1,54 @@
 # Architecture
 
+!!! warning "Experimental; verified against source/main"
+    SQLAlchemy-based Python wrappers, not native Azure Functions DB binding
+    extensions. This page describes main's implementation; the
+    [published-package quickstart](getting-started.md) is verified separately.
+    No production-readiness or exactly-once claim is made.
+
+## Runtime boundaries
+
+```mermaid
+flowchart TD
+    F[Functions v2 host trigger] --> W[Python decorator wrapper]
+    W --> R[DbReader or DbWriter]
+    R --> P[EngineProvider if supplied]
+    P --> S[SQLAlchemy Engine and pool]
+    R -->|private engine otherwise| S
+    S --> D[Database]
+    W --> H[Application handler]
+```
+
+`input` reads before calling the handler. `output` injects `DbOut`; only the
+handler's `.set()` call creates a writer and writes. Client-injection wrappers
+close their clients in `finally`. A pool is process-local, not a shared resource
+across Functions instances. See [connection lifecycle](25-engine-provider-pooling.md#connection-lifecycle).
+
+Polling is **a separate orchestration flow**, not a database notification:
+
+```mermaid
+flowchart TD
+    T[Native timer trigger] --> W[db.trigger wrapper]
+    W --> R[PollTrigger and PollRunner]
+    R --> L[Checkpoint store and lease]
+    R --> S[SqlAlchemySource]
+    S --> E[SQLAlchemy Engine]
+    E --> D[Database query]
+    R --> H[Synchronous handler]
+    H --> C[Renew lease and commit checkpoint]
+    C --> L
+```
+
+Source evidence: `decorator/bindings.py`, `decorator/wrapper.py`,
+`decorator/out.py`, `core/engine.py`, `binding/reader.py`, `binding/writer.py`,
+`trigger/poll.py` and `trigger/runner.py`, all under `src/azure_functions_db/`.
+See the [actual source tree](https://github.com/yeongseon/azure-functions-db-python/tree/main/src/azure_functions_db).
+The timer does not extend the lease while a synchronous handler is running;
+read the [failure design](24-polling-runtime-semantics.md#polling-state-and-failure-design).
+
 ## 1. Top-Level Structure
 
-`azure-functions-db-python` is composed of three top-level modules:
+`azure-functions-db-python` has four principal layers, plus adapter and state modules:
 
 1. **core**
    - `DbConfig`
@@ -43,7 +89,8 @@ The binding layer provides an imperative API called directly from Azure Function
 
 - `DbReader`: single-row lookup by PK, raw SQL queries
 - `DbWriter`: insert/upsert/update/delete and batch writes
-- per-invocation session management: sessions are opened and closed per function invocation by default
+- per-operation SQLAlchemy Core connections; client objects are scoped to an invocation,
+  but there is no automatic handler-wide transaction
 
 ### 1.4 Dependency Rules
 
@@ -70,6 +117,9 @@ The four decorator types have distinct invocation flows:
 
 #### Binding Flow (input / inject_reader / inject_writer)
 
+Sequence diagrams retain readable text size. On narrow screens, scroll inside
+the diagram (or focus it and use the arrow keys) to read every participant.
+
 ```mermaid
 sequenceDiagram
     participant Client as HTTP Client
@@ -79,13 +129,9 @@ sequenceDiagram
     participant DB as DbReader / DbWriter
     participant Handler as Function Handler
 
-    rect rgb(240, 248, 255)
     note over Worker,Dec: Import Time (startup)
     Worker->>Worker: import function modules
     Worker->>Dec: @db.input() / @db.inject_reader() / @db.inject_writer() validates config
-    end
-
-    rect rgb(255, 248, 240)
     note over Client,DB: Per Invocation
     Client->>Host: HTTP Request
     Host->>Worker: invoke function
@@ -94,17 +140,19 @@ sequenceDiagram
     alt @db.input()
         DB->>DB: execute query / pk lookup
         DB-->>Dec: query result
+        Dec->>DB: close reader before handler
         Dec->>Handler: call handler(req, data=result)
     else @db.inject_reader() / @db.inject_writer()
         Dec->>Handler: call handler(req, reader=DbReader) or handler(req, writer=DbWriter)
         Handler->>DB: handler performs reads / writes directly
     end
     Handler-->>Dec: return result
-    Dec->>DB: close reader / writer
+    opt client injection only (finally, including handler errors)
+        Dec->>DB: close injected reader / writer
+    end
     Dec-->>Worker: HttpResponse
     Worker-->>Host: response
     Host-->>Client: HTTP Response
-    end
 ```
 
 #### Output Flow (@db.output)
@@ -121,14 +169,10 @@ sequenceDiagram
     participant Handler as Function Handler
     participant DB as DbWriter
 
-    rect rgb(240, 248, 255)
     note over Worker,Out: Import Time (startup)
     Worker->>Worker: import function modules
     Worker->>Dec: @db.output() validates config
     Dec->>Out: create DbOut instance (once)
-    end
-
-    rect rgb(255, 248, 240)
     note over Client,DB: Per Invocation
     Client->>Host: HTTP Request
     Host->>Worker: invoke function
@@ -140,7 +184,6 @@ sequenceDiagram
     Dec-->>Worker: HttpResponse
     Worker-->>Host: response
     Host-->>Client: HTTP Response
-    end
 ```
 
 #### Trigger Flow (poll-based change detection)
@@ -176,7 +219,11 @@ sequenceDiagram
     Worker-->>Host: completed
 ```
 
-When an `EngineProvider` is passed to a decorator, it supplies a shared connection pool across invocations at module scope. When omitted, each `DbReader` or `DbWriter` creates and owns its own engine. `DbReader` and `DbWriter` instances from `input`, `inject_reader`, and `inject_writer` are always per-invocation and closed automatically by the decorator wrapper.
+An explicit `EngineProvider` shares an engine across consumers in one process.
+On main, `input` and `output` also use a package-level default provider if none
+is supplied; `inject_reader`, `inject_writer` and directly constructed clients
+without a provider own private engines. Use an explicit provider for predictable
+sharing across versions. Per-invocation clients are closed automatically.
 
 ## Async Support
 
@@ -256,11 +303,18 @@ def handler(user): ...
 
 ### DbReader / DbWriter
 
-These are created per invocation by the decorator layer (or manually by the user). Each instance opens its own SQLAlchemy session and closes it when `close()` is called. Decorators manage this lifecycle automatically — users never need to call `close()` when using `input`, `output`, `inject_reader`, or `inject_writer`.
+These clients are created per invocation (or directly by the user). They use
+SQLAlchemy Core connections, not ORM sessions. A read checks out a connection
+for that operation; writes have per-call transactions unless explicitly grouped.
+Decorators manage client cleanup; directly constructed clients need a context
+manager or explicit `close()`.
 
 ### BlobCheckpointStore
 
-Uses Azure Blob Storage ETag-based CAS (Compare-And-Swap) for all state mutations. Concurrent timer triggers racing to acquire the lease are safely resolved — only one wins, others skip the tick. This is the mechanism that prevents duplicate processing during scale-out.
+Uses Azure Blob Storage ETag-based CAS for state mutations. Lease contention
+skips a tick, and ownership/fencing checks protect checkpoint writes. This does
+**not** fence external handler side effects: lease expiry during a long handler
+can permit overlapping processing and duplicate delivery.
 
 ### Reflected Metadata
 
@@ -356,6 +410,9 @@ LIMIT :batch_size
 - Not a true event stream
 
 ## 5. Alternative Strategies
+
+The following are design directions, **not shipped strategies or certified
+integrations**. Inspect the actual `SourceAdapter` protocol before experimenting.
 
 ### 5.1 OutboxStrategy
 The service writes to an outbox table; the library only consumes the outbox.

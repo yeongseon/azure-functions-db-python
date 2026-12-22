@@ -2,6 +2,11 @@
 
 > Database trigger and input/output bindings for Azure Functions Python v2, powered by SQLAlchemy.
 
+> Experimental, not production-ready. Python wrappers, not native Azure Functions
+> DB binding extensions. Dialect availability is not certification; polling is
+> conditional at-least-once, never exactly-once. Use installed package metadata
+> and PyPI for version identity; source/main can be ahead of the published wheel.
+
 Part of the **Azure Functions Python DX Toolkit**. SQLAlchemy-backed database bindings and a pseudo-trigger for Azure Functions Python v2 — read, write, and react to database changes with a decorator-based API. Install from PyPI with `pip install azure-functions-db`.
 
 ## Getting Started

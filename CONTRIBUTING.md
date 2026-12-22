@@ -69,11 +69,47 @@ Functions Core Tools; tests that need those services skip when their connection
 settings are absent.
 
 From a fresh clone, bootstrap the project-managed virtual environment and Hatch
-environment with:
+environment with [uv](https://docs.astral.sh/uv/getting-started/installation/)
+on your `PATH`:
 
 ```bash
 make install
 ```
+
+`make install` uses uv to create `.venv` and install Hatch into it, then Hatch
+creates its Python 3.11 development environment with its uv installer. Hatch,
+Hatchling and the Make commands are unchanged. The target needs uv only while
+`.venv/bin/hatch` is missing, and it fails with a clear message when uv is
+absent. uv does not download an interpreter here, and it does not put pip in
+`.venv` or in the Hatch environment: install packages with `uv pip install
+--python ...` instead of `pip`.
+
+`PYTHON` in the Makefile is the interpreter inside `.venv`, created by the
+bootstrap. To choose the interpreter that creates `.venv`, set
+`BOOTSTRAP_PYTHON` (default `python3`), for example
+`make install BOOTSTRAP_PYTHON=python3.11`.
+
+The Makefile needs a POSIX `make` and shell, so these commands work on Linux,
+macOS and WSL 2 (recommended on Windows; clone inside the Linux filesystem). In
+native PowerShell, `make` is not available. Install uv, then create the
+environment and run the Hatch scripts the `make` targets wrap (defined in
+`pyproject.toml`) yourself:
+
+```powershell
+uv venv --no-python-downloads --python 3.11 .venv
+uv pip install --python .venv\Scripts\python.exe hatch
+.venv\Scripts\hatch.exe env create
+.venv\Scripts\hatch.exe run lint
+```
+
+The native PowerShell sequence has not been run end to end; WSL 2 is the
+supported route on Windows.
+
+CI installs the `quality` and `test` jobs of `ci-test.yml` with uv 0.13.9
+(`astral-sh/setup-uv`, checksum-verified). The `dev` extra contains no database
+driver; the `postgres`, `mysql`, `mssql` and `all` extras do, and `pyodbc` needs
+the unixODBC headers to build when no wheel exists for your platform. CI
+supplies the database-backed coverage.
 
 Then run the standard verification commands:
 
