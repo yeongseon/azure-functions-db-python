@@ -13,6 +13,7 @@ make install
 Requirements:
 
 - Python 3.11+
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), which `make install` uses to create `.venv` and install Hatch (the Makefile needs a POSIX `make`: Linux, macOS or WSL 2)
 - [hatch](https://hatch.pypa.io/) for build and version management
 - [Ruff](https://docs.astral.sh/ruff/) for linting and formatting
 - [mypy](https://mypy-lang.org/) for type checking
