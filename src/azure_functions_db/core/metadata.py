@@ -40,7 +40,6 @@ def reflect_table(
     return table
 
 
-_SubKey = tuple[str, "str | None", str]
 _CacheKey = tuple[int, str, "str | None", str]
 
 

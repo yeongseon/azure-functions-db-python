@@ -15,7 +15,7 @@ from sqlalchemy.engine.url import make_url
 from sqlalchemy.schema import Table
 from sqlalchemy.sql import and_, literal_column, or_, select, text
 
-from ..core.config import DbConfig, resolve_db_config, resolve_env_vars
+from ..core.config import DbConfig, resolve_db_config
 from ..core.engine import EngineProvider, engine_options
 from ..core.errors import ConfigurationError
 from ..core.metadata import reflect_table
@@ -27,13 +27,6 @@ logger = logging.getLogger(__name__)
 CursorPythonType: TypeAlias = (
     type[str] | type[int] | type[float] | type[bool] | type[datetime] | type[Decimal] | type[UUID]
 )
-
-
-def _resolve_env_vars(value: str) -> str:
-    try:
-        return resolve_env_vars(value)
-    except ConfigurationError as exc:
-        raise SourceConfigurationError(str(exc)) from exc
 
 
 class SqlAlchemySource:

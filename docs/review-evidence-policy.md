@@ -77,7 +77,7 @@ Treat the following as higher-risk ("R3") and require an explicit human maintain
 record tied to the reviewed commit, in addition to any automated review:
 
 - Workflow permissions (`permissions:` blocks, `GITHUB_TOKEN` scope, secrets usage).
-- Release/publishing configuration (`publish-pypi.yml`, `release-please.yml`, PyPI Trusted
+- Release/publishing configuration (`publish.yml`, `release-please.yml`, PyPI Trusted
   Publishing config, `e2e-azure.yml`'s candidate-wheel identity gate).
 - Checkpoint, transaction, retry, or lease behavior that can silently discard or duplicate
   processing work (`trigger/runner.py`, `state/blob.py`, `decorator/async_proxies.py`).
