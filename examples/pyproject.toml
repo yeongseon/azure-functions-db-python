@@ -6,9 +6,8 @@ requires-python = ">=3.11"
 dependencies = [
   "azure-functions>=1.22.0",
   "sqlalchemy>=2.0",
-  "azure-storage-blob>=12.21.0",
+  "azure-storage-blob>=12.28.0",
   "pydantic>=2.7",
-  "tenacity>=9.0.0",
 ]
 
 [project.optional-dependencies]
