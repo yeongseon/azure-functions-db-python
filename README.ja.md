@@ -2,11 +2,11 @@
 
 > ⚠️ **実験的（Experimental）** — パターン探索の段階です。API と振る舞いは変更される可能性があり、まだ本番環境の依存関係として推奨されません。
 
-[![PyPI](https://img.shields.io/pypi/v/azure-functions-db-python.svg)](https://pypi.org/project/azure-functions-db-python/)
+[![PyPI](https://img.shields.io/pypi/v/azure-functions-db.svg)](https://pypi.org/project/azure-functions-db/)
 [![Downloads](https://static.pepy.tech/badge/azure-functions-db/month)](https://pepy.tech/project/azure-functions-db)
-[![Python Version](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://pypi.org/project/azure-functions-db-python/)
+[![Python Version](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://pypi.org/project/azure-functions-db/)
 [![CI](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/ci-test.yml/badge.svg)](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/ci-test.yml)
-[![Release](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/publish-pypi.yml/badge.svg)](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/publish-pypi.yml)
+[![Release](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/publish.yml/badge.svg)](https://github.com/yeongseon/azure-functions-db-python/actions/workflows/publish.yml)
 [![codecov](https://codecov.io/gh/yeongseon/azure-functions-db-python/branch/main/graph/badge.svg)](https://codecov.io/gh/yeongseon/azure-functions-db-python)
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit)](https://pre-commit.com/)
 [![Docs](https://img.shields.io/badge/docs-yeongseon.dev-blue)](https://yeongseon.dev/azure-functions-python/db/)
@@ -27,8 +27,8 @@ Read this in: [English](README.md) | [한국어](README.ko.md) | [简体中文](
 
 Azure Functions Python v2 には、データベース統合の標準的な仕組みがありません。
 
-- **DB トリガーがない** — Cosmos DB とは異なり、RDB 向けのネイティブトリガーがない
-- **入出力バインディングがない** — 関数で DB 行を宣言的に読み書きする方法がない
+- **汎用 SQLAlchemy トリガーがない** — 公式 Azure SQL バインディングとは異なる多 dialect 実験
+- **Python ラッパー方式** — ホスト拡張ではなくデコレーターで DB の読み書きを統合
 - **ドライバー選定が複雑** — DB ごとにドライバー、接続文字列、セットアップが異なる
 - **変更検知がない** — polling / CDC / outbox を毎回ゼロから実装する必要がある
 
@@ -37,7 +37,7 @@ Azure Functions Python v2 には、データベース統合の標準的な仕組
 - **疑似 DB トリガー** — チェックポイント、リース、at-least-once 配信を備えたポーリング型変更検知
 - **マルチ DB 対応** — SQLAlchemy dialect により PostgreSQL / MySQL / SQL Server をサポート
 - **単一 `pip install`** — DB ごとの optional extras を持つ 1 パッケージ
-- **データ注入** — `input` はクエリ結果を直接注入し、`output` は戻り値の書き込みを自動化
+- **データ注入** — `input` はクエリ結果を注入し、`output` は明示的な `.set()` で書き込み
 - **クライアント注入** — 必要に応じて `inject_reader`/`inject_writer` で命令的制御が可能
 
 ## Shared Core
@@ -67,6 +67,60 @@ azure-functions-db[postgres]
 ```
 
 ## Quick Start
+
+Python 3.11 環境で `python -m pip install "azure-functions-db==0.9.1"` を実行します。
+下記を `quickstart.py` に保存し、`python quickstart.py` で実行してください。
+一時ディレクトリ専用です。ローカル `quickstart.db` の `users` テーブルを
+作り直します。クラウドは不要です。GitHub/main と PyPI のバージョンは異なる
+場合があります。これはネイティブ Azure Functions バインディングではなく、
+dialect の接続可能性は検証済みサポートを意味しません。Azure SQL/SQL Server
+で適合する場合は Microsoft の公式 SQL バインディングを優先してください。
+
+```python
+import sqlite3
+
+from azure_functions_db import DbBindings, DbOut
+
+with sqlite3.connect("quickstart.db") as connection:
+    connection.execute("DROP TABLE IF EXISTS users")
+    connection.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)")
+
+db = DbBindings()
+
+
+@db.output("out", url="sqlite:///quickstart.db", table="users")
+def create_user(out: DbOut) -> str:
+    out.set({"id": 1, "name": "Ada"})
+    return "Created"
+
+
+@db.input("users", url="sqlite:///quickstart.db",
+          query="SELECT id, name FROM users WHERE id = :id", params={"id": 1})
+def list_users(users: list[dict]) -> list[dict]:
+    return users
+
+
+print(create_user())
+print(list_users())
+```
+
+PyPI 0.9.1 / Python 3.11 で確認した実際の出力:
+
+```text
+Created
+[{'id': 1, 'name': 'Ada'}]
+```
+
+`out.set()` が即座に書き込みます。以下の既存例より
+[最新の英語クイックスタート](https://yeongseon.dev/azure-functions-python/db/getting-started/)と
+[DB 検証表](https://yeongseon.dev/azure-functions-python/db/30-database-operation-support/)を優先してください。
+
+次のステップ（英語原文）: [クライアント注入](docs/examples/client_injection.md) ·
+[ポーリングと配信の制約](docs/24-polling-runtime-semantics.md) ·
+[ワーカーごとの接続予算](docs/25-engine-provider-pooling.md#connection-lifecycle) ·
+[パスワードレス接続の検証範囲](docs/25-engine-provider-pooling.md#postgresql-entra-verification-boundary) ·
+[現在の API](docs/api.md) · [トラブルシューティング](docs/troubleshooting.md) · [サポート](SUPPORT.md)。
+インストール済みバージョンは `python -c 'from importlib.metadata import version; print(version("azure-functions-db"))'` で確認できます。
 
 ### どのデコレーターを使うべきか？
 
@@ -284,7 +338,7 @@ def orders_poll(timer: func.TimerRequest, events: list[RowChange], out: DbOut) -
 
 ## 非同期ハンドラー
 
-`async def` ハンドラーがサポートされています。`azure-functions-db` 内部の SQLAlchemy 操作は同期的に実行され、`async` ハンドラーがバインディング（入力取得、`DbOut.set(...)`、ポーリングコミットなど）を呼び出すと、パッケージは `asyncio.to_thread` を介してブロッキング呼び出しをワーカースレッドにオフロードするため、イベントループはブロックされません。
+入力、出力、クライアント注入は `async def` ハンドラーをサポートします。読み書きでは同期 SQLAlchemy 操作を `asyncio.to_thread` でオフロードし、非同期の出力/クライアントメソッドには `await` が必要です（例: `await out.set(...)`）。同期クライアントを直接呼び出しても自動的にはオフロードされません。ポーリングは同期処理であり、この非同期経路には含まれません。
 
 このパッケージは内部で SQLAlchemy `AsyncEngine` を使用し**ません**。完全なネイティブ asyncio ドライバー（例: `asyncpg`、`aiomysql`）が必要な場合は、バインディングの外で自分で扱ってください。`azure-functions-db` は dialect 間で挙動を揃えるため、意図的に同期エンジンの単一経路のみを公開しています。
 

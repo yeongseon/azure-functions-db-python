@@ -40,7 +40,7 @@ def make_security(
 
     ``hatch`` is a shim that runs this interpreter, which has Bandit, and records its arguments
     (``hatch_calls``); ``hatch_prelude`` is shell that runs first and can stand in for a broken
-    Bandit. ``true`` stands in for ``pip``.
+    Bandit. The shim is an executable Hatch, so bootstrap installs nothing.
     """
     shutil.copy(ROOT / "Makefile", root / "Makefile")
     shutil.copy(ROOT / "tools" / "check_bandit_report.py", root / "tools")
@@ -54,7 +54,7 @@ def make_security(
     environment = {k: v for k, v in os.environ.items() if not k.startswith(("MAKE", "MFLAGS"))}
     overrides = [f"BANDIT_SCOPE={scope}"] if scope else []
     return subprocess.run(
-        ["make", "security", f"HATCH={hatch}", "PIP=true", f"VENV_DIR={root}", *overrides],
+        ["make", "security", f"HATCH={hatch}", f"VENV_DIR={root}", *overrides],
         cwd=root,
         env=environment,
         capture_output=True,
