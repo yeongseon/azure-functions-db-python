@@ -41,6 +41,12 @@
 - Guarantee claims must be honest (pseudo trigger, at-least-once).
 - Pin every external GitHub Action `uses:` ref to a full commit SHA with a `# vX.Y.Z` comment. See [`CONTRIBUTING.md` § "GitHub Actions Pinning"](CONTRIBUTING.md#github-actions-pinning) for the policy and approved exceptions.
 
+### Test suite maintainability
+- Before adding a test, identify the distinct public behavior, user-visible regression, failure mode or required local verification it protects. Prefer extending an existing case or fixture over creating a parallel test module; retain independently meaningful binding, backend, retry and persistence-integrity differences.
+- Use representative parameter sets rather than redundant Cartesian products. Avoid testing incidental implementation details or adding a second assertion of the same contract solely to increase coverage. Simplify repeated setup and maintainer-tool checks only when equivalent protection remains.
+- In ordinary PR review, explain material increases in test count or runtime using collected cases, existing pytest duration reports and the behavior protected. For test-only consolidation, show before/after evidence and identify retained coverage. No arbitrary test-count ceiling, separate audit framework or mandatory new CI job.
+- Preserve the existing coverage floor, compatibility, security, applicable integration and release gates. Do not remove tests solely because another repository has similar tests. Keep this repository independently buildable, testable and releasable; do not add a shared test repository, central CI or cross-repository testing dependency.
+
 ### Documentation & Translations
 - English (`README.md`) is the **canonical** source of truth for all documentation. Translated READMEs (`README.ko.md`, `README.ja.md`, `README.zh-CN.md`) are **best-effort**, community-maintained, and may lag the English source.
 - Translation sync is **not** required in the same PR as an English change, and a PR is **never** blocked by translation drift. Update translations opportunistically; when you do, keep them faithful to the current English source.
@@ -54,7 +60,22 @@ Follow the Title Convention in `CONTRIBUTING.md` and the repository PR template.
 - Make the description understandable without reading prior agent sessions or linked issues. Describe the actual risk and affected behavior in words, separate published changes from planned or local-only work, and preserve required review evidence and explicit maintainer authorization.
 - When creating, updating, or reviewing a PR, check the title and description for these points and correct unclear wording before merge. Do not change release-generated or dependency-bot titles solely for style.
 
+## PR review outcomes (common decision rules)
+
+Apply the same outcome rules to human-authored and AI-assisted PRs. Review the actual diff, linked issue, compatibility, tests, documentation, safety and risks on the **current head commit**.
+
+- **`APPROVE`** when the reviewed code has no substantive blocking finding. An optional improvement may be suggested in the approval; do not leave a clean external PR at `COMMENT` solely because of non-blocking polish. Re-evaluate if the head changes.
+- **`REQUEST_CHANGES`** for a concrete must-fix correctness, regression, test, compatibility, security, safety or policy finding. Point to the affected code and an observable failure/acceptance condition; re-review after a fix.
+- **`COMMENT`** for a question, preliminary/undecided review, or a non-decisional note. For a PR authored by the same GitHub account, GitHub self-approval is unavailable: record review findings honestly instead of manufacturing an independent approval.
+- **Approval is not CI or workflow authorization.** A code review may be approved before CI finishes, but `action_required`, pending, failed, stale, skipped required checks or a workflow awaiting an external-contributor run authorization are **not** passing CI. The workflow-run authorization is separate from a PR `APPROVE`.
+- **Merge only after all applicable gates.** Check required statuses on the final head, unresolved threads, repository-specific integration/security/independent-review requirements, protected paths and the maintainer's explicit merge decision. AI/bot output is advisory, never human approval or executed-test evidence. An approval never waives a release/publishing gate, permits admin bypass of failing checks, or authorizes automatic merging of security/workflow changes.
+
+This section standardizes review **outcomes**, not branch protection, required reviewer counts, contributor reservations, release cadence or project-specific safety gates.
+
 ## Unified PR Review and Merge Policy
+
+Agents must not request or re-request GitHub Copilot code review on pull requests,
+including after new pushes. Do not wait for a Copilot review before merging.
 
 Use the same criteria for human-authored and AI-assisted changes,
 including OpenCode, Codex, Claude Code, ChatGPT, Copilot and other agents.
@@ -68,7 +89,7 @@ required by policy.
    compatibility, Azure tests and release requirements. CI runner type
    is not prescribed here.
 3. Review correctness, regression risk, scope, security, and API
-   compatibility. Oracle, Copilot and `agent-review` are optional
+   compatibility. Oracle and `agent-review` are optional
    **advisory** review sources, not human approval or test evidence.
 4. Confirm final required checks and resolve or disposition defects.
    The responsible maintainer decides whether to merge. Changes to
@@ -200,24 +221,24 @@ feat:/fix: PR merged into main
         |  maintainer reviews and merges
   tag vX.Y.Z + GitHub Release
         |
-  publish-pypi.yml  (started by the tag)
+  publish.yml  (started by the tag)
         build -> lib-tests -> db-runtime-gate
               -> azure-e2e -> runtime-dependency-audit -> PyPI
 ```
 
 1. Merge Conventional-Commit PRs into `main`. Release Please keeps an open **Release PR** showing exactly what the next release would be.
 2. Merging that Release PR is the act of cutting a release.
-3. Release Please tags the release commit and publishes the GitHub Release. The tag starts `publish-pypi.yml`.
+3. Release Please tags the release commit and publishes the GitHub Release. The tag starts `publish.yml`.
 4. Every verification tier runs in that one workflow. PyPI upload happens only if all of them pass.
 5. Update `docs/changelog.md` separately if needed. It holds hand-maintained version history and migration notes, and Release Please does not touch it.
 
 **Certification is an in-chain gate.** `azure-e2e` deploys to real Azure and runs the live e2e suite at the same ref being published, so it covers the exact published commit by construction. There is no separate certification step to dispatch, and no cross-run SHA or freshness matching to get wrong.
 
-**`RELEASE_PLEASE_TOKEN` is load-bearing.** It is a fine-grained PAT stored as a repository secret. The default `GITHUB_TOKEN` cannot trigger other workflows, which would leave the Release PR without the required status checks — permanently unmergeable — and would stop the tag from starting `publish-pypi.yml`. The PAT grants repository write only; PyPI upload uses OIDC Trusted Publishing and cannot be reached with it. **Fine-grained PATs expire**: when it does, no Release PR appears. Regenerate it and update the secret before the expiry date.
+**`RELEASE_PLEASE_TOKEN` is load-bearing.** It is a fine-grained PAT stored as a repository secret. The default `GITHUB_TOKEN` cannot trigger other workflows, which would leave the Release PR without the required status checks — permanently unmergeable — and would stop the tag from starting `publish.yml`. The PAT grants repository write only; PyPI upload uses OIDC Trusted Publishing and cannot be reached with it. **Fine-grained PATs expire**: when it does, no Release PR appears. Regenerate it and update the secret before the expiry date.
 
 ### Tiered runtime verification (what gates a release)
 
-Every tier runs inside `publish-pypi.yml` on the tag, and **all of them gate the upload**:
+Every tier runs inside `publish.yml` on the tag, and **all of them gate the upload**:
 
 | Tier | Catches |
 | --- | --- |
@@ -229,7 +250,7 @@ Every tier runs inside `publish-pypi.yml` on the tag, and **all of them gate the
 | `publish` | uploads the exact artifact `build` produced; it never rebuilds |
 
 ### Recovery
-- **Any gate failed.** Nothing was uploaded, so the version is still free. Fix the cause and re-run the workflow on the same tag (`gh workflow run publish-pypi.yml --ref vX.Y.Z`), or fix forward on `main` and let the next Release PR cut a new version. Never move or reuse a tag.
+- **Any gate failed.** Nothing was uploaded, so the version is still free. Fix the cause and re-run the workflow on the same tag (`gh workflow run publish.yml --ref vX.Y.Z`), or fix forward on `main` and let the next Release PR cut a new version. Never move or reuse a tag.
 - **A tag exists but was never published.** A valid resting state. Re-run publish, or abandon the version and let the next release take the following number.
 - **Release PR stopped appearing.** First check that `RELEASE_PLEASE_TOKEN` has not expired. Then check for a stale `autorelease: pending` label on an already-merged Release PR — Release Please treats that as a release still in flight and will not open another. This failure is silent: the workflow still reports success.
 - **Break-glass (automation unavailable).** Bump `__version__`, match `.release-please-manifest.json`, commit, tag, and push. The tag starts the same gated workflow — never bypass it.
