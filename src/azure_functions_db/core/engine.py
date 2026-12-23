@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-import atexit
 import inspect
 import json
 import threading
+import weakref
 
 from sqlalchemy.engine import Engine, create_engine
 from sqlalchemy.pool import Pool
@@ -33,14 +33,25 @@ def engine_options(config: DbConfig) -> dict[str, object]:
     return kwargs
 
 
+def _dispose_engines(lock: threading.Lock, engines: dict[str, Engine]) -> None:
+    with lock:
+        owned = list(engines.values())
+        engines.clear()
+
+    for engine in owned:
+        engine.dispose()
+
+
 class EngineProvider:
     def __init__(self) -> None:
         self._lock: threading.Lock = threading.Lock()
         self._engines: dict[str, Engine] = {}
         # Best-effort pool cleanup on interpreter shutdown.  Azure Functions
         # workers stay alive between invocations; without this, connection-pool
-        # resources are leaked when the process exits.
-        atexit.register(self.dispose_all)
+        # resources are leaked when the process exits.  A finalizer (which also
+        # runs at exit) holds no reference to ``self``, so a short-lived
+        # provider can be garbage collected and releases its pools then.
+        weakref.finalize(self, _dispose_engines, self._lock, self._engines)
 
     def get_engine(self, config: DbConfig) -> Engine:
         cache_key = self._cache_key(config)
@@ -76,12 +87,7 @@ class EngineProvider:
         return "pool_size" in inspect.signature(poolclass).parameters
 
     def dispose_all(self) -> None:
-        with self._lock:
-            engines = list(self._engines.values())
-            self._engines.clear()
-
-        for engine in engines:
-            engine.dispose()
+        _dispose_engines(self._lock, self._engines)
 
     @staticmethod
     def _cache_key(config: DbConfig) -> str:
