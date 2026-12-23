@@ -48,6 +48,9 @@
 
 ## Unified PR Review and Merge Policy
 
+Agents must not request or re-request GitHub Copilot code review on pull requests,
+including after new pushes. Do not wait for a Copilot review before merging.
+
 Use the same criteria for human-authored and AI-assisted changes,
 including OpenCode, Codex, Claude Code, ChatGPT, Copilot and other agents.
 No tool-specific AI review, design consultation or automated approval is
