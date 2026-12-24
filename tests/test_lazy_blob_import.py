@@ -24,3 +24,10 @@ def test_blob_checkpoint_store_is_available_from_both_public_paths() -> None:
         "from azure_functions_db.state.blob import BlobCheckpointStore as defined\n"
         "assert root is state is defined"
     )
+
+
+def test_state_blob_submodule_attribute_stays_reachable() -> None:
+    _run(
+        "import azure_functions_db\n"
+        "assert azure_functions_db.state.blob.BlobCheckpointStore is not None"
+    )

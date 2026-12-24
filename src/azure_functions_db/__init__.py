@@ -70,14 +70,18 @@ __all__ = [
 ]
 
 
-def __getattr__(name: str) -> object:
-    # Loaded on first use so SQL-only applications do not import the Blob SDK.
-    if name == "BlobCheckpointStore":
-        from .state.blob import BlobCheckpointStore
+# Hidden from type checkers: a visible module ``__getattr__`` would make them accept
+# any misspelled name imported from this module.
+if not TYPE_CHECKING:
 
-        globals()[name] = BlobCheckpointStore
-        return BlobCheckpointStore
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    def __getattr__(name: str) -> object:
+        # Loaded on first use so SQL-only applications do not import the Blob SDK.
+        if name == "BlobCheckpointStore":
+            from .state.blob import BlobCheckpointStore
+
+            globals()[name] = BlobCheckpointStore
+            return BlobCheckpointStore
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def __dir__() -> list[str]:
