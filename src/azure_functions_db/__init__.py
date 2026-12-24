@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 __version__ = "0.9.1"
 
 from .adapter import SqlAlchemySource
@@ -20,7 +22,6 @@ from .decorator import DbBindings, DbOut, get_db_metadata
 from .observability import (
     MetricsCollector,
 )
-from .state import BlobCheckpointStore
 from .trigger.context import PollContext
 from .trigger.errors import (
     CommitError,
@@ -32,6 +33,9 @@ from .trigger.errors import (
 from .trigger.events import RowChange
 from .trigger.poll import PollTrigger
 from .trigger.retry import RetryPolicy
+
+if TYPE_CHECKING:
+    from .state import BlobCheckpointStore
 
 __all__ = [
     "__version__",
@@ -64,3 +68,21 @@ __all__ = [
     "SqlAlchemySource",
     "WriteError",
 ]
+
+
+# Hidden from type checkers: a visible module ``__getattr__`` would make them accept
+# any misspelled name imported from this module.
+if not TYPE_CHECKING:
+
+    def __getattr__(name: str) -> object:
+        # Loaded on first use so SQL-only applications do not import the Blob SDK.
+        if name == "BlobCheckpointStore":
+            from .state.blob import BlobCheckpointStore
+
+            globals()[name] = BlobCheckpointStore
+            return BlobCheckpointStore
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    return sorted({*globals(), *__all__})
