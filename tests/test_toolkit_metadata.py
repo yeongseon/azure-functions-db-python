@@ -20,20 +20,19 @@ def test_input_pk_sets_metadata() -> None:
     def handler(user: object) -> None:
         pass
 
-    metadata = getattr(handler, "_azure_functions_metadata")
-    assert metadata is not None
-    assert "db" in metadata
-    db_meta = metadata["db"]
-    assert db_meta["version"] == 1
-    assert isinstance(db_meta["bindings"], list)
-    assert len(db_meta["bindings"]) == 1
-    binding = db_meta["bindings"][0]
-    assert binding["kind"] == "input"
-    assert binding["parameter"] == "user"
-    assert binding["connection_setting"] == "sqlite:///test.db"
-    assert binding["resource"] == {"table": "users"}
-    assert binding["query_kind"] == "pk"
-    assert db_meta["injections"] == []
+    assert getattr(handler, "_azure_functions_metadata")["db"] == {
+        "version": 1,
+        "bindings": [
+            {
+                "kind": "input",
+                "parameter": "user",
+                "connection_setting": "sqlite:///test.db",
+                "resource": {"table": "users"},
+                "query_kind": "pk",
+            }
+        ],
+        "injections": [],
+    }
 
 
 def test_input_query_sets_metadata() -> None:
@@ -44,16 +43,19 @@ def test_input_query_sets_metadata() -> None:
     def handler(rows: object) -> None:
         pass
 
-    metadata = getattr(handler, "_azure_functions_metadata")
-    db_meta = metadata["db"]
-    assert len(db_meta["bindings"]) == 1
-    binding = db_meta["bindings"][0]
-    assert binding["kind"] == "input"
-    assert binding["parameter"] == "rows"
-    assert binding["connection_setting"] == "sqlite:///test.db"
-    assert binding["resource"] == {}
-    assert binding["query_kind"] == "text"
-    assert db_meta["injections"] == []
+    assert getattr(handler, "_azure_functions_metadata")["db"] == {
+        "version": 1,
+        "bindings": [
+            {
+                "kind": "input",
+                "parameter": "rows",
+                "connection_setting": "sqlite:///test.db",
+                "resource": {},
+                "query_kind": "text",
+            }
+        ],
+        "injections": [],
+    }
 
 
 def test_input_with_model_sets_model_ref() -> None:
@@ -85,16 +87,18 @@ def test_output_sets_metadata() -> None:
     def handler(out: object) -> None:
         pass
 
-    metadata = getattr(handler, "_azure_functions_metadata")
-    db_meta = metadata["db"]
-    assert db_meta["version"] == 1
-    assert len(db_meta["bindings"]) == 1
-    binding = db_meta["bindings"][0]
-    assert binding["kind"] == "output"
-    assert binding["parameter"] == "out"
-    assert binding["connection_setting"] == "sqlite:///test.db"
-    assert binding["resource"] == {"table": "orders"}
-    assert db_meta["injections"] == []
+    assert getattr(handler, "_azure_functions_metadata")["db"] == {
+        "version": 1,
+        "bindings": [
+            {
+                "kind": "output",
+                "parameter": "out",
+                "connection_setting": "sqlite:///test.db",
+                "resource": {"table": "orders"},
+            }
+        ],
+        "injections": [],
+    }
 
 
 def test_trigger_sets_metadata() -> None:
@@ -109,16 +113,11 @@ def test_trigger_sets_metadata() -> None:
     def handler(events: list[RowChange]) -> None:
         pass
 
-    metadata = getattr(handler, "_azure_functions_metadata")
-    db_meta = metadata["db"]
-    assert db_meta["version"] == 1
-    assert len(db_meta["bindings"]) == 1
-    binding = db_meta["bindings"][0]
-    assert binding["kind"] == "trigger"
-    assert binding["parameter"] == "events"
-    assert "connection_setting" not in binding
-    assert "resource" not in binding
-    assert db_meta["injections"] == []
+    assert getattr(handler, "_azure_functions_metadata")["db"] == {
+        "version": 1,
+        "bindings": [{"kind": "trigger", "parameter": "events"}],
+        "injections": [],
+    }
 
 
 def test_inject_reader_sets_metadata() -> None:
@@ -129,14 +128,11 @@ def test_inject_reader_sets_metadata() -> None:
     def handler(reader: object) -> None:
         pass
 
-    metadata = getattr(handler, "_azure_functions_metadata")
-    db_meta = metadata["db"]
-    assert db_meta["version"] == 1
-    assert db_meta["bindings"] == []
-    assert len(db_meta["injections"]) == 1
-    injection = db_meta["injections"][0]
-    assert injection["kind"] == "reader"
-    assert injection["parameter"] == "reader"
+    assert getattr(handler, "_azure_functions_metadata")["db"] == {
+        "version": 1,
+        "bindings": [],
+        "injections": [{"kind": "reader", "parameter": "reader"}],
+    }
 
 
 def test_inject_writer_sets_metadata() -> None:
@@ -147,14 +143,11 @@ def test_inject_writer_sets_metadata() -> None:
     def handler(writer: object) -> None:
         pass
 
-    metadata = getattr(handler, "_azure_functions_metadata")
-    db_meta = metadata["db"]
-    assert db_meta["version"] == 1
-    assert db_meta["bindings"] == []
-    assert len(db_meta["injections"]) == 1
-    injection = db_meta["injections"][0]
-    assert injection["kind"] == "writer"
-    assert injection["parameter"] == "writer"
+    assert getattr(handler, "_azure_functions_metadata")["db"] == {
+        "version": 1,
+        "bindings": [],
+        "injections": [{"kind": "writer", "parameter": "writer"}],
+    }
 
 
 def test_stacked_decorators_merge_metadata() -> None:
