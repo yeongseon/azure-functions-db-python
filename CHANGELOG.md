@@ -1,6 +1,19 @@
 # Changelog
 
 All notable changes to this project will be documented in this file.
+## [0.9.2](https://github.com/yeongseon/azure-functions-db-python/compare/v0.9.1...v0.9.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **deps:** raise azure-storage-blob minimum so local development storage works ([#614](https://github.com/yeongseon/azure-functions-db-python/issues/614)) ([8d366b5](https://github.com/yeongseon/azure-functions-db-python/commit/8d366b53604a449116d305590542274cb642fe0b))
+* **engine:** let short-lived EngineProvider instances be collected ([#619](https://github.com/yeongseon/azure-functions-db-python/issues/619)) ([4d700a6](https://github.com/yeongseon/azure-functions-db-python/commit/4d700a613c44b2ab3be50bb1181adbef4b1448b5)), refs [#572](https://github.com/yeongseon/azure-functions-db-python/issues/572)
+
+
+### Performance
+
+* **imports:** load the blob sdk only when the checkpoint store is used ([#623](https://github.com/yeongseon/azure-functions-db-python/issues/623)) ([78fe955](https://github.com/yeongseon/azure-functions-db-python/commit/78fe95595374894ce8bc0036e41af553475b84fe))
+
 ## [0.9.1](https://github.com/yeongseon/azure-functions-db-python/compare/v0.9.0...v0.9.1) (2026-12-02)
 
 
