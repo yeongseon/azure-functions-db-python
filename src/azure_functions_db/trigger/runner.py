@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Callable, Sequence
 import copy
 from dataclasses import dataclass, field
@@ -124,7 +123,7 @@ class PollRunner:
                 "PollRunner requires a configured normalizer; use "
                 "make_normalizer(cursor_column=..., pk_columns=...) or PollTrigger."
             )
-        if asyncio.iscoroutinefunction(handler):
+        if inspect.iscoroutinefunction(handler):
             msg = "Async handlers are not supported. Pass a synchronous function instead."
             raise TypeError(msg)
         if inspect.isgeneratorfunction(handler) or inspect.isasyncgenfunction(handler):

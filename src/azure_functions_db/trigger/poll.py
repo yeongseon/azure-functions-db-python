@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Callable
+import inspect
 from typing import Any
 
 from azure_functions_db.core.errors import ConfigurationError
@@ -77,7 +77,7 @@ class PollTrigger:
         del timer
 
         handler_call = getattr(handler, "__call__", None)
-        if asyncio.iscoroutinefunction(handler) or asyncio.iscoroutinefunction(handler_call):
+        if inspect.iscoroutinefunction(handler) or inspect.iscoroutinefunction(handler_call):
             msg = "Async handlers are not supported. Pass a synchronous function instead."
             raise TypeError(msg)
 
