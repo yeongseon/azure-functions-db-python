@@ -13,14 +13,14 @@
 [![codecov](https://codecov.io/gh/yeongseon/azure-functions-db-python/branch/main/graph/badge.svg)](https://codecov.io/gh/yeongseon/azure-functions-db-python)
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit)](https://pre-commit.com/)
 [![Docs](https://img.shields.io/badge/docs-yeongseon.dev-blue)](https://yeongseon.dev/azure-functions-python/db/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/yeongseon/azure-functions-db-python/blob/main/LICENSE)
 
-Read this in: [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
+Read this in: [한국어](https://github.com/yeongseon/azure-functions-db-python/blob/main/README.ko.md) | [日本語](https://github.com/yeongseon/azure-functions-db-python/blob/main/README.ja.md) | [简体中文](https://github.com/yeongseon/azure-functions-db-python/blob/main/README.zh-CN.md)
 
 SQLAlchemy-based database integration for **Azure Functions Python v2** — binding-style
 decorators for input/output/client injection and a polling-based pseudo trigger.
 A SQLAlchemy dialect is a connection path, **not verified database support**;
-see the [verification matrix](docs/30-database-operation-support.md).
+see the [verification matrix](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/30-database-operation-support.md).
 
 > **Not a native Azure Functions binding extension.**
 > This package does **not** register native Azure Functions bindings with the Functions host. The `@db.input` / `@db.output` / `@db.trigger` decorators are Python function wrappers that resolve data, inject writers, or poll for changes around your handler. For runtime-native Azure SQL bindings, use the official extension (see below).
@@ -41,7 +41,7 @@ This package fills a different gap. Python teams on Azure Functions still have t
 - **No SQLAlchemy-native reader/writer injection pattern** for the Python v2 programming model.
 - **No first-class polling primitive** — checkpoint, lease, batching, idempotency, and at-least-once delivery built on top of the existing timer trigger.
 
-> See [ADR-006 — Python Wrapper over Native Azure Functions Extension](docs/27-ADR-006-no-native-extension.md) for the long-form rationale: why this project ships as a Python decorator wrapper on top of the timer trigger instead of a native .NET Azure Functions extension, what native binding metadata and scale-controller integration are traded away, and how the choice interacts with [ADR-001](docs/16-ADR-001-pseudo-trigger-over-native.md), [ADR-002](docs/17-ADR-002-sqlalchemy-centric-adapter.md), and [ADR-004](docs/19-ADR-004-at-least-once-default.md).
+> See [ADR-006 — Python Wrapper over Native Azure Functions Extension](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/27-ADR-006-no-native-extension.md) for the long-form rationale: why this project ships as a Python decorator wrapper on top of the timer trigger instead of a native .NET Azure Functions extension, what native binding metadata and scale-controller integration are traded away, and how the choice interacts with [ADR-001](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/16-ADR-001-pseudo-trigger-over-native.md), [ADR-002](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/17-ADR-002-sqlalchemy-centric-adapter.md), and [ADR-004](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/19-ADR-004-at-least-once-default.md).
 
 ## When to use this
 
@@ -75,8 +75,8 @@ Use the **official Azure SQL bindings** when:
 - Azure SQL / SQL Server only, and you want the Functions host to manage everything → prefer the [official Azure SQL bindings](https://learn.microsoft.com/azure/azure-functions/functions-bindings-azure-sql).
 - PostgreSQL, MySQL or SQLite exploration with Python wrappers → consider this
   experimental package after checking the database/feature evidence.
-- Custom polling source → experimental [`SourceAdapter`](docs/05-adapter-sdk.md) extension point; no MongoDB, Kafka or HTTP adapters are shipped or certified.
-- Native binding metadata visible to Portal / scale controllers → the official extension. This package deliberately does not register with the host — see [ADR-006](docs/27-ADR-006-no-native-extension.md).
+- Custom polling source → experimental [`SourceAdapter`](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/05-adapter-sdk.md) extension point; no MongoDB, Kafka or HTTP adapters are shipped or certified.
+- Native binding metadata visible to Portal / scale controllers → the official extension. This package deliberately does not register with the host — see [ADR-006](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/27-ADR-006-no-native-extension.md).
 
 | Axis                              | Official Azure SQL bindings                       | `azure-functions-db-python`                                    |
 | --------------------------------- | ------------------------------------------------- | -------------------------------------------------------------- |
@@ -87,7 +87,7 @@ Use the **official Azure SQL bindings** when:
 | Extension language / distribution | C# / .NET, extension bundle                       | Python, `pip install`                                          |
 | Native binding metadata           | Yes                                               | No — only the underlying timer trigger is visible to the host |
 
-> **Full comparison** — see [`azure-functions-db` vs Official Azure SQL Bindings](docs/28-vs-official-azure-sql-bindings.md) for the axis-by-axis breakdown (supported databases, trigger mechanism, scaling integration, delivery guarantee, checkpoint storage and lifecycle, local testing experience, SQLAlchemy compatibility / BYOD, and production readiness).
+> **Full comparison** — see [`azure-functions-db` vs Official Azure SQL Bindings](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/28-vs-official-azure-sql-bindings.md) for the axis-by-axis breakdown (supported databases, trigger mechanism, scaling integration, delivery guarantee, checkpoint storage and lifecycle, local testing experience, SQLAlchemy compatibility / BYOD, and production readiness).
 
 ## Choose your integration path
 
@@ -95,7 +95,7 @@ Use the **official Azure SQL bindings** when:
 |------|-------------|------------|
 | **Built-in extras** | PostgreSQL, MySQL, or SQL Server | `pip install azure-functions-db[postgres]` and go |
 | **Bring your own SQLAlchemy database** | Oracle, CockroachDB, DuckDB, or any other RDBMS with a SQLAlchemy dialect | Install the driver, use the SQLAlchemy connection URL |
-| **Experimental custom source** *(triggers only)* | You own source ordering and delivery verification | See the actual [`SourceAdapter` protocol](docs/05-adapter-sdk.md); no non-SQL adapters are shipped |
+| **Experimental custom source** *(triggers only)* | You own source ordering and delivery verification | See the actual [`SourceAdapter` protocol](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/05-adapter-sdk.md); no non-SQL adapters are shipped |
 
 <details>
 <summary><strong>Bring your own database &amp; custom trigger sources</strong></summary>
@@ -145,13 +145,13 @@ source = SqlAlchemySource(
 
 > **Note:** SQLite has real tests too. Extras bundle drivers, not certification
 > for every feature or Azure environment. Other dialects remain unverified here;
-> see the [database evidence](docs/30-database-operation-support.md).
+> see the [database evidence](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/30-database-operation-support.md).
 
-> See [`examples/byod_oracle/`](examples/byod_oracle/) for a complete runnable Function App and [`examples/usage_byod.py`](examples/usage_byod.py) for a minimal standalone script.
+> See [`examples/byod_oracle/`](https://github.com/yeongseon/azure-functions-db-python/tree/main/examples/byod_oracle/) for a complete runnable Function App and [`examples/usage_byod.py`](https://github.com/yeongseon/azure-functions-db-python/blob/main/examples/usage_byod.py) for a minimal standalone script.
 
 ### Custom trigger source
 
-The experimental [`SourceAdapter`](docs/05-adapter-sdk.md) protocol allows custom polling sources for triggers only. It is not certified support for MongoDB, Kafka or REST ingestion; no such adapters are shipped. You must verify source ordering, normalization and checkpoint semantics. Prefer the built-in SQLAlchemy path for database integration.
+The experimental [`SourceAdapter`](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/05-adapter-sdk.md) protocol allows custom polling sources for triggers only. It is not certified support for MongoDB, Kafka or REST ingestion; no such adapters are shipped. You must verify source ordering, normalization and checkpoint semantics. Prefer the built-in SQLAlchemy path for database integration.
 
 </details>
 
@@ -162,13 +162,13 @@ The experimental [`SourceAdapter`](docs/05-adapter-sdk.md) protocol allows custo
 For the no-cloud SQLite first run:
 
 ```bash
-python -m pip install "azure-functions-db==0.9.1"
+python -m pip install "azure-functions-db==0.9.2"
 ```
 
-Verified on 2026-12-08: PyPI offered **0.9.1**, matching GitHub release
-**v0.9.1**. Source/main APIs are not necessarily the installed wheel's API.
+Verified on 2026-12-24: PyPI offered **0.9.2**, matching GitHub release
+**v0.9.2**. Source/main APIs are not necessarily the installed wheel's API.
 Current project target: Python 3.11–3.14. Driver extras below install dependencies,
-not certification; consult the [evidence matrix](docs/30-database-operation-support.md).
+not certification; consult the [evidence matrix](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/30-database-operation-support.md).
 
 ```bash
 # Core package (pick your database)
@@ -232,20 +232,20 @@ finally:
     provider.dispose_all()
 ```
 
-Run `python quickstart.py`. Captured stdout from published PyPI 0.9.1 on
-Python 3.11.15 with SQLAlchemy 2.1.10 (no warnings):
+Run `python quickstart.py`. Captured stdout from published PyPI 0.9.2 on
+Python 3.11.18 with SQLAlchemy 2.1.10 (no warnings):
 
 ```text
-azure-functions-db 0.9.1
+azure-functions-db 0.9.2
 Created
 [{'id': 1, 'name': 'Ada'}]
 ```
 
 This verifies Python wrappers, not an Azure Functions deployment. `DbOut.set()`
 writes immediately; a handler's return does not write implicitly. Continue with
-the [host composition guide](docs/getting-started.md#decorator-order),
-[connection budget](docs/25-engine-provider-pooling.md#connection-lifecycle) and
-[passwordless Azure SQL example](docs/examples/managed_identity_mssql.md).
+the [host composition guide](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/getting-started.md#decorator-order),
+[connection budget](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/25-engine-provider-pooling.md#connection-lifecycle) and
+[passwordless Azure SQL example](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/examples/managed_identity_mssql.md).
 
 <details>
 <summary><strong>Decorator reference and advanced examples</strong></summary>
@@ -427,13 +427,13 @@ Notes:
 **Before configuring polling:** an increasing timestamp/sequence is not enough
 for no-miss delivery. Late commits below a saved cursor can be permanently
 missed. Require documented commit-visibility ordering, or use CDC/a durable
-outbox consumption design. See [late commits and safe cursors](docs/34-late-commits-and-cursors.md)
+outbox consumption design. See [late commits and safe cursors](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/34-late-commits-and-cursors.md)
 before selecting `cursor_column`.
 
 > **This is a pseudo trigger, not a native Azure Functions trigger.**
 > `@db.trigger` does not register a binding with the Functions host. It must be stacked **on top of a real Azure Functions trigger** (typically `@app.schedule` / timer) that fires the polling loop.
 >
-> Delivery is **at-least-once**. Duplicates may occur during process crashes, lease transitions, or checkpoint commit failures. **Handlers must be idempotent.** See [Polling Runtime & Failure Scenarios](docs/24-polling-runtime-semantics.md) for the full operational reference (tick lifecycle, duplicate windows, lease tuning, recovery procedures), [Production Checklist](docs/26-polling-production-checklist.md) before going to production, and [Semantics — Duplicate Windows](docs/03-semantics.md#13-duplicate-and-reprocessing-windows) for the formal contract.
+> Delivery is **at-least-once**. Duplicates may occur during process crashes, lease transitions, or checkpoint commit failures. **Handlers must be idempotent.** See [Polling Runtime & Failure Scenarios](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/24-polling-runtime-semantics.md) for the full operational reference (tick lifecycle, duplicate windows, lease tuning, recovery procedures), [Production Checklist](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/26-polling-production-checklist.md) before going to production, and [Semantics — Duplicate Windows](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/03-semantics.md#13-duplicate-and-reprocessing-windows) for the formal contract.
 
 #### Poll-trigger lifecycle
 
@@ -442,7 +442,7 @@ examples and provision the `db-state` container. The Azure SDK does not expand
 `%SETTING%` tokens: `os.environ["AzureWebJobsStorage"]` reads the actual value
 and raises `KeyError: 'AzureWebJobsStorage'` immediately if it is missing.
 
-One `PollRunner.tick()` runs per timer fire, using the concrete default components (`BlobCheckpointStore` + `SqlAlchemySource`). The step-by-step sequence diagram — plus the `StateStore` / `SourceAdapter` protocol names — lives in [Architecture — Trigger Flow](docs/02-architecture.md#trigger-flow-poll-based-change-detection).
+One `PollRunner.tick()` runs per timer fire, using the concrete default components (`BlobCheckpointStore` + `SqlAlchemySource`). The step-by-step sequence diagram — plus the `StateStore` / `SourceAdapter` protocol names — lives in [Architecture — Trigger Flow](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/02-architecture.md#trigger-flow-poll-based-change-detection).
 
 ```python
 import os
@@ -479,7 +479,7 @@ def orders_poll(timer: func.TimerRequest, events: list[RowChange]) -> None:
         print(f"Order {event.pk}: {event.op}")
 ```
 
-> See [Python API Spec](docs/04-python-api-spec.md) for the full API reference.
+> See [Python API Spec](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/04-python-api-spec.md) for the full API reference.
 
 ## Advanced
 
@@ -546,7 +546,7 @@ def orders_poll(timer: func.TimerRequest, events: list[RowChange], out: DbOut) -
     ])
 ```
 
-See [`examples/trigger_with_binding/`](examples/trigger_with_binding/) for a complete runnable sample, or [`examples/postgresql-poll-trigger/`](examples/postgresql-poll-trigger/) for an end-to-end PostgreSQL + Azurite docker-compose setup.
+See [`examples/trigger_with_binding/`](https://github.com/yeongseon/azure-functions-db-python/tree/main/examples/trigger_with_binding/) for a complete runnable sample, or [`examples/postgresql-poll-trigger/`](https://github.com/yeongseon/azure-functions-db-python/tree/main/examples/postgresql-poll-trigger/) for an end-to-end PostgreSQL + Azurite docker-compose setup.
 
 ## Built-in Extras
 
@@ -574,7 +574,7 @@ Verification is **per database, feature and environment**, not a two-tier promis
 | **Dialect-connectable / unverified** | Oracle, CockroachDB, DuckDB and other third-party dialects | Bring your own driver and verify the features you use. |
 
 SQL Server upsert is explicitly unsupported. See the
-[database and feature evidence](docs/30-database-operation-support.md) before
+[database and feature evidence](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/30-database-operation-support.md) before
 choosing a backend. The project remains experimental at every verification level.
 
 ## Scope
@@ -590,7 +590,7 @@ This package does **not** implement a native Azure Functions trigger extension. 
 ## Async handlers
 
 For bounded fan-out, executor queues and per-worker connection budgets, see
-[async execution and executor capacity](docs/25-engine-provider-pooling.md#async-execution-and-executor-capacity).
+[async execution and executor capacity](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/25-engine-provider-pooling.md#async-execution-and-executor-capacity).
 
 `async def` handlers are supported for input, output and client injection.
 Their reads and writes use synchronous SQLAlchemy operations offloaded through
@@ -641,7 +641,7 @@ them; instances without a provider own and dispose their engine.
 
 > **Note:** In `DbConfig`, pass driver-level `connect_args` via the dedicated `connect_args` field, **not** nested inside `engine_kwargs`. Nesting `connect_args` inside `engine_kwargs` raises `ConfigurationError` because `EngineProvider` already owns that argument and silently overriding it would mask user intent.
 
-> See [EngineProvider Lifecycle & SQLAlchemy Pooling Guidance](docs/25-engine-provider-pooling.md) for engine cache-key rules, recommended pool settings on Azure Functions (`pool_pre_ping`, `pool_recycle`, `pool_size` / `max_overflow`), per-dialect snippets, and SQLite test caveats.
+> See [EngineProvider Lifecycle & SQLAlchemy Pooling Guidance](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/25-engine-provider-pooling.md) for engine cache-key rules, recommended pool settings on Azure Functions (`pool_pre_ping`, `pool_recycle`, `pool_size` / `max_overflow`), per-dialect snippets, and SQLite test caveats.
 
 ## Observability
 
@@ -680,13 +680,13 @@ trigger = PollTrigger(
 
 ## Key Design Decisions
 
-- **Pseudo trigger** — timer-based polling instead of native C# extension ([ADR-001](docs/16-ADR-001-pseudo-trigger-over-native.md))
-- **SQLAlchemy-centric** — single ORM layer for all databases ([ADR-002](docs/17-ADR-002-sqlalchemy-centric-adapter.md))
-- **Blob checkpoint** — Azure Blob Storage for checkpoint persistence ([ADR-003](docs/18-ADR-003-blob-checkpoint-mvp.md))
-- **At-least-once** — default delivery guarantee with idempotency support ([ADR-004](docs/19-ADR-004-at-least-once-default.md))
-- **Unified package** — trigger + binding in one package ([ADR-005](docs/23-ADR-005-unified-package-design.md))
-- **Python wrapper, not native extension** — Python decorators over the timer trigger instead of a .NET Azure Functions extension ([ADR-006](docs/27-ADR-006-no-native-extension.md))
-- **Async transaction via pinned worker thread** — `async with writer.transaction()` pins the transaction to a single worker thread instead of adding native async drivers ([ADR-007](docs/29-ADR-007-async-writer-transaction.md))
+- **Pseudo trigger** — timer-based polling instead of native C# extension ([ADR-001](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/16-ADR-001-pseudo-trigger-over-native.md))
+- **SQLAlchemy-centric** — single ORM layer for all databases ([ADR-002](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/17-ADR-002-sqlalchemy-centric-adapter.md))
+- **Blob checkpoint** — Azure Blob Storage for checkpoint persistence ([ADR-003](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/18-ADR-003-blob-checkpoint-mvp.md))
+- **At-least-once** — default delivery guarantee with idempotency support ([ADR-004](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/19-ADR-004-at-least-once-default.md))
+- **Unified package** — trigger + binding in one package ([ADR-005](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/23-ADR-005-unified-package-design.md))
+- **Python wrapper, not native extension** — Python decorators over the timer trigger instead of a .NET Azure Functions extension ([ADR-006](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/27-ADR-006-no-native-extension.md))
+- **Async transaction via pinned worker thread** — `async with writer.transaction()` pins the transaction to a single worker thread instead of adding native async drivers ([ADR-007](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/29-ADR-007-async-writer-transaction.md))
 
 ## Duplicate Handling
 
@@ -696,7 +696,7 @@ This package provides **at-least-once** delivery for the polling trigger. Duplic
 - Wrap downstream writes in a transaction with a unique constraint that you can swallow.
 - For batch writes, prefer upsert (`action="upsert"` with `conflict_columns=...`) over plain insert.
 
-See [Semantics — Duplicate Windows](docs/03-semantics.md#13-duplicate-and-reprocessing-windows) for the full guarantee model and the windows in which duplicates can be observed. See [Polling Runtime & Failure Scenarios](docs/24-polling-runtime-semantics.md) for tick lifecycle, lease tuning, and recovery procedures, and the [Production Checklist](docs/26-polling-production-checklist.md) for pre-deployment verification.
+See [Semantics — Duplicate Windows](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/03-semantics.md#13-duplicate-and-reprocessing-windows) for the full guarantee model and the windows in which duplicates can be observed. See [Polling Runtime & Failure Scenarios](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/24-polling-runtime-semantics.md) for tick lifecycle, lease tuning, and recovery procedures, and the [Production Checklist](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/26-polling-production-checklist.md) for pre-deployment verification.
 
 ## Documentation
 
@@ -704,12 +704,12 @@ See [Semantics — Duplicate Windows](docs/03-semantics.md#13-duplicate-and-repr
 
 - Full docs: [yeongseon.dev/azure-functions-python/db](https://yeongseon.dev/azure-functions-python/db/)
 - Examples: `examples/`
-- [Architecture](docs/02-architecture.md)
-- [Semantics](docs/03-semantics.md)
-- [Python API Spec](docs/04-python-api-spec.md)
-- [Adapter SDK](docs/05-adapter-sdk.md)
+- [Architecture](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/02-architecture.md)
+- [Semantics](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/03-semantics.md)
+- [Python API Spec](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/04-python-api-spec.md)
+- [Adapter SDK](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/05-adapter-sdk.md)
 
-> **Canonical sources.** The numbered specs and ADRs (`docs/00-*` … `docs/28-*`) are canonical for design and the API contract — [`docs/04-python-api-spec.md`](docs/04-python-api-spec.md) is authoritative. The standard site pages and the auto-generated API reference are derivations. When behavior changes, update `04-python-api-spec.md` first, then the user-facing pages.
+> **Canonical sources.** The numbered specs and ADRs (`docs/00-*` … `docs/28-*`) are canonical for design and the API contract — [`docs/04-python-api-spec.md`](https://github.com/yeongseon/azure-functions-db-python/blob/main/docs/04-python-api-spec.md) is authoritative. The standard site pages and the auto-generated API reference are derivations. When behavior changes, update `04-python-api-spec.md` first, then the user-facing pages.
 
 ## Ecosystem
 
@@ -738,7 +738,7 @@ Use these files to get better context when working with this package in AI-assis
 
 ## Contributing
 
-Contributions are welcome. The [Contributing Guide](CONTRIBUTING.md) covers local setup, the checks to run, and the pull request workflow.
+Contributions are welcome. The [Contributing Guide](https://github.com/yeongseon/azure-functions-db-python/blob/main/CONTRIBUTING.md) covers local setup, the checks to run, and the pull request workflow.
 
 Looking for something to work on?
 
