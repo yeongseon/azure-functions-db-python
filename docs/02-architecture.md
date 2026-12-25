@@ -272,7 +272,23 @@ DbBindings decorators can be combined on a single handler. The following rules a
 | Any decorator applied twice | Not meaningful |
 
 ### Ordering
-Azure Functions decorators (e.g., `@app.schedule`) must be outermost. DbBindings decorators should be closest to the function definition.
+Azure Functions decorators (e.g., `@app.route`, `@app.schedule`) must be outermost.
+
+Below them, `DbBindings` decorators can be above or below
+`azure-functions-validation`'s `validate_http` and `azure-functions-logging`'s
+`with_context`. Use `azure-functions-db` 0.9.1 or later for this: 0.9.0 raises
+`TypeError` when `output` is above `validate_http`. Between those two packages,
+keep `with_context` above `validate_http` so that validation errors are logged
+with the invocation context.
+
+Any other decorator placed below a `DbBindings` decorator must use
+`functools.wraps` and set `__signature__` on its wrapper, because `DbBindings`
+does not follow `__wrapped__` to find the handler parameters. If it writes
+`_azure_functions_metadata`, it must copy the dictionary and add its own
+namespace instead of replacing the whole attribute.
+[`tests/fixtures/db_metadata_v1.json`](https://github.com/yeongseon/azure-functions-db-python/blob/main/tests/fixtures/db_metadata_v1.json)
+is the `db` payload produced for one `output` binding; a consumer can copy it
+into its own tests.
 
 ## Concurrency and Thread Safety
 

@@ -113,7 +113,7 @@ The `DbBindings` class provides Azure Functions-style decorators:
 - **`output`** — injects `DbOut`; call `.set()` to write explicitly
 - **`inject_reader`** / **`inject_writer`** — client injection (imperative escape hatches)
 
-Internally, decorators manage `__signature__` to hide injected parameters from the Azure runtime. Decorator order contract: Azure decorators outermost, db decorators closest to the function.
+Internally, decorators manage `__signature__` to hide injected parameters from the Azure runtime. Decorator order contract: Azure decorators outermost. See [Ordering](02-architecture.md#ordering) for the other decorators.
 
 ## 3. Core Types
 

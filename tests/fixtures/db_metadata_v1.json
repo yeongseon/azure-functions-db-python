@@ -1,0 +1,14 @@
+{
+  "db": {
+    "version": 1,
+    "bindings": [
+      {
+        "kind": "output",
+        "parameter": "out",
+        "connection_setting": "%DB_URL%",
+        "resource": {"table": "orders"}
+      }
+    ],
+    "injections": []
+  }
+}
