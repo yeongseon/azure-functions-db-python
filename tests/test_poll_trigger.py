@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+import warnings
 
 import pytest
 
@@ -121,6 +122,19 @@ def test_run_returns_processed_count() -> None:
     assert count == 1  # noqa: S101
     assert len(handled) == 1  # noqa: S101
     assert len(handled[0]) == 1  # noqa: S101
+
+
+def test_run_emits_no_deprecation_warning() -> None:
+    # Python 3.14 deprecates asyncio.iscoroutinefunction; a timer tick must not use it.
+    trigger = PollTrigger(
+        name="test",
+        source=FakeSourceAdapter(batches=[[{"id": 1, "updated_at": 100}]]),
+        checkpoint_store=FakeStateStore(),
+    )
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        trigger.run(timer=object(), handler=lambda events: None)
 
 
 def test_run_creates_fresh_runner_each_call() -> None:
