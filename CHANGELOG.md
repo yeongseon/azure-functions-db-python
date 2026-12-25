@@ -1,6 +1,13 @@
 # Changelog
 
 All notable changes to this project will be documented in this file.
+## [0.9.3](https://github.com/yeongseon/azure-functions-db-python/compare/v0.9.2...v0.9.3) (2026-12-25)
+
+
+### Bug Fixes
+
+* **trigger:** use inspect.iscoroutinefunction for async handler rejection ([#627](https://github.com/yeongseon/azure-functions-db-python/issues/627)) ([6d09099](https://github.com/yeongseon/azure-functions-db-python/commit/6d0909977e2284be69cae8f48fc07365f8e1d0af))
+
 ## [0.9.2](https://github.com/yeongseon/azure-functions-db-python/compare/v0.9.1...v0.9.2) (2026-12-24)
 
 
