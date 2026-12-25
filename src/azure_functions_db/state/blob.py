@@ -88,6 +88,8 @@ class BlobCheckpointStore:
         """Download the state blob and return ``(state, etag)``.
 
         Returns ``None`` when the blob does not exist.
+        Raises ``StateStoreError`` when the content is not a JSON poller
+        state, so that it is never taken for a fresh one.
         Raises ``FingerprintMismatchError`` when the stored fingerprint
         does not match the expected one.
         """
@@ -105,7 +107,17 @@ class BlobCheckpointStore:
                 f"Unexpected error reading state blob for poller '{poller_name}'"
             ) from exc
 
-        state: dict[str, Any] = json.loads(raw)
+        try:
+            state = json.loads(raw)
+        except (ValueError, RecursionError) as exc:
+            # ValueError covers both truncated JSON and undecodable bytes.
+            raise StateStoreError(
+                f"State blob for poller '{poller_name}' does not contain valid JSON"
+            ) from exc
+        if not isinstance(state, dict) or not isinstance(state.get("checkpoint", {}), dict):
+            raise StateStoreError(
+                f"State blob for poller '{poller_name}' does not contain a valid poller state"
+            )
 
         stored_fp = state.get("source_fingerprint")
         if stored_fp is not None and stored_fp != self._source_fingerprint:
