@@ -20,14 +20,14 @@ Create a fresh virtual environment in an empty working directory:
 ```bash
 python3.11 -m venv .venv
 source .venv/bin/activate
-python -m pip install "azure-functions-db==0.9.1"
+python -m pip install "azure-functions-db==0.9.2"
 ```
 
 On Windows, activate with `.venv\Scripts\Activate.ps1` instead.
-This example was executed with the **published PyPI 0.9.1** distribution on
-Python 3.11.15, with SQLAlchemy 2.1.10. At verification on 2026-12-08,
+This example was executed with the **published PyPI 0.9.2** distribution on
+Python 3.11.18, with SQLAlchemy 2.1.10. At verification on 2026-12-24,
 GitHub's latest release and PyPI's latest installable version both matched
-0.9.1. A GitHub tag alone is not proof of package availability on PyPI.
+0.9.2. A GitHub tag alone is not proof of package availability on PyPI.
 The [source-generated API reference](api.md) describes main, not necessarily
 this installed distribution. See [Installation](installation.md).
 
@@ -104,7 +104,7 @@ python quickstart.py
 Captured stdout from the published package (no warnings):
 
 ```text
-azure-functions-db 0.9.1
+azure-functions-db 0.9.2
 Created
 [{'id': 1, 'name': 'Ada'}]
 ```
