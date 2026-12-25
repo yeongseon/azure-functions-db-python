@@ -33,12 +33,12 @@ when they fit. See the [comparison](28-vs-official-azure-sql-bindings.md).
 ## Quick Start
 
 ```bash
-python -m pip install "azure-functions-db==0.9.1"
+python -m pip install "azure-functions-db==0.9.2"
 ```
 
 Start with the [complete SQLite quickstart](getting-started.md): prepare a local
 table, write a row, read it back, and see the captured result. No cloud services
-or Functions host required. It was run against published PyPI 0.9.1, not main.
+or Functions host required. It was run against published PyPI 0.9.2, not main.
 
 ## Choose a path
 

@@ -63,9 +63,9 @@ Each event contains:
 | Field | Type | Description |
 | --- | --- | --- |
 | `event_id` | `str` | Unique event identifier. |
-| `op` | `str` | Operation type (`"insert"` or `"update"`). |
+| `op` | `str` | Operation type. `SqlAlchemySource` reports every change as `"upsert"`; it does not tell inserts from updates. |
 | `pk` | `dict` | Primary key values. |
-| `before` | `dict \| None` | Previous row state (if available). |
+| `before` | `dict \| None` | Previous row state; `None` for `SqlAlchemySource`. |
 | `after` | `dict \| None` | Current row state. |
 | `cursor` | `CursorValue` | Cursor column value for this row. |
 
