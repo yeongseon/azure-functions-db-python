@@ -619,6 +619,8 @@ _INVALID_CONTENT = [
     pytest.param(b"[" * 200_000, id="nested-too-deep"),
     pytest.param(b"null", id="null"),
     pytest.param(b"[1, 2]", id="list"),
+    pytest.param(b"{}", id="no-checkpoint"),
+    pytest.param(b'{"lease": {"fencing_token": 1}}', id="lease-without-checkpoint"),
     pytest.param(b'{"checkpoint": null}', id="null-checkpoint"),
     pytest.param(b'{"checkpoint": [5]}', id="list-checkpoint"),
 ]
@@ -652,6 +654,12 @@ class TestInvalidStateContent:
 
         assert blob.content == content
         assert blob.etag == "etag-1"
+
+    def test_empty_checkpoint_is_valid(self) -> None:
+        store, container = _make_store()
+        container.get_blob_client("state/test_poller.json").content = b'{"checkpoint": {}}'
+
+        assert store.load_checkpoint("test_poller") == {}
 
     def test_unsupported_cursor_stops_the_tick_before_the_source_is_read(self) -> None:
         store, container = _make_store()

@@ -88,8 +88,9 @@ class BlobCheckpointStore:
         """Download the state blob and return ``(state, etag)``.
 
         Returns ``None`` when the blob does not exist.
-        Raises ``StateStoreError`` when the content is not a JSON poller
-        state, so that it is never taken for a fresh one.
+        Raises ``StateStoreError`` when the content is not a JSON object with
+        a ``checkpoint`` object, so that it is never taken for a fresh cursor.
+        The other fields, including ``lease``, are not validated here.
         Raises ``FingerprintMismatchError`` when the stored fingerprint
         does not match the expected one.
         """
@@ -114,7 +115,7 @@ class BlobCheckpointStore:
             raise StateStoreError(
                 f"State blob for poller '{poller_name}' does not contain valid JSON"
             ) from exc
-        if not isinstance(state, dict) or not isinstance(state.get("checkpoint", {}), dict):
+        if not isinstance(state, dict) or not isinstance(state.get("checkpoint"), dict):
             raise StateStoreError(
                 f"State blob for poller '{poller_name}' does not contain a valid poller state"
             )
