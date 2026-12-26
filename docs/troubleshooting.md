@@ -60,8 +60,8 @@ Common issues and solutions for `azure-functions-db-python`.
 
 ### Decorator order matters
 
-- Place database decorators (`@db.input(...)`, `@db.output(...)`) closest to the function definition.
-- Azure Functions decorators (`@app.route(...)`, `@app.schedule(...)`) go above.
+- Azure Functions decorators (`@app.route(...)`, `@app.schedule(...)`) go outermost.
+- For the other decorators, see [Ordering](02-architecture.md#ordering).
 
 ## Trigger Issues
 

@@ -1,10 +1,21 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+import functools
+import inspect
+import itertools
+import json
+from pathlib import Path
+from typing import Any
+
 from pydantic import BaseModel
+import pytest
 
 from azure_functions_db import DbBindings, get_db_metadata
 from azure_functions_db.trigger.events import RowChange
 from tests.test_poll_trigger import FakeSourceAdapter, FakeStateStore
+
+_FIXTURE = Path(__file__).parent / "fixtures" / "db_metadata_v1.json"
 
 
 class MyModel(BaseModel):
@@ -251,3 +262,67 @@ def test_async_handler_sets_metadata() -> None:
     assert binding["resource"] == {"table": "users"}
     assert binding["query_kind"] == "pk"
     assert db_meta["injections"] == []
+
+
+def _neighbor(namespace: str, version: int) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """Stand in for a toolkit decorator that owns another metadata namespace."""
+
+    def decorate(fn: Callable[..., Any]) -> Callable[..., Any]:
+        if inspect.iscoroutinefunction(fn):
+
+            @functools.wraps(fn)
+            async def wrapper(*args: Any, **kwargs: Any) -> Any:
+                return await fn(*args, **kwargs)
+
+        else:
+
+            @functools.wraps(fn)
+            def wrapper(*args: Any, **kwargs: Any) -> Any:
+                return fn(*args, **kwargs)
+
+        # DbBindings reads the wrapper's own signature, not ``__wrapped__``.
+        setattr(wrapper, "__signature__", inspect.signature(fn))
+        existing = getattr(fn, "_azure_functions_metadata", {})
+        setattr(
+            wrapper,
+            "_azure_functions_metadata",
+            {**existing, namespace: {"version": version}},
+        )
+        return wrapper
+
+    return decorate
+
+
+@pytest.mark.parametrize("is_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("order", list(itertools.permutations(["db", "validation", "logging"])))
+def test_composed_decorators_match_producer_fixture(order: tuple[str, ...], is_async: bool) -> None:
+    """``db`` metadata and parameter ownership survive every stacking order.
+
+    The fixture is plain JSON so that a consumer package can copy it into its own
+    tests without depending on this one. ``version`` 2 stands for a neighbor that
+    has moved on.
+    """
+    decorators = {
+        "db": DbBindings().output("out", url="%DB_URL%", table="orders"),
+        "validation": _neighbor("validation", 2),
+        "logging": _neighbor("logging", 1),
+    }
+
+    def sync_handler(req: object, out: object) -> None:
+        pass
+
+    async def async_handler(req: object, out: object) -> None:
+        pass
+
+    handler: Callable[..., Any] = async_handler if is_async else sync_handler
+    for name in reversed(order):
+        handler = decorators[name](handler)
+
+    expected = json.loads(_FIXTURE.read_text(encoding="utf-8"))
+    assert getattr(handler, "_azure_functions_metadata") == {
+        **expected,
+        "validation": {"version": 2},
+        "logging": {"version": 1},
+    }
+    assert list(inspect.signature(handler).parameters) == ["req"]
+    assert inspect.iscoroutinefunction(handler) is is_async
