@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 import json
 from typing import Any
@@ -13,8 +14,8 @@ from azure_functions_db.state.errors import (
     LeaseConflictError,
     StateStoreError,
 )
-from azure_functions_db.trigger.errors import LostLeaseError
-from azure_functions_db.trigger.runner import StateStore
+from azure_functions_db.trigger.errors import LostLeaseError, SerializationError
+from azure_functions_db.trigger.runner import PollRunner, StateStore
 
 # ---------------------------------------------------------------------------
 # Faked Azure SDK classes
@@ -609,6 +610,78 @@ class TestMalformedLeaseIdInMethods:
         store, _container = _make_store()
         with pytest.raises(ValueError, match="Invalid lease_id format"):
             store.commit_checkpoint("test_poller", {"cursor": 1}, "bad-lease-id")
+
+
+_INVALID_CONTENT = [
+    pytest.param(b"", id="empty"),
+    pytest.param(b'{"version": 1, "checkpoint": {"cur', id="truncated"),
+    pytest.param(b'{"checkpoint": "\xff\xfe"}', id="not-utf8"),
+    pytest.param(b"[" * 200_000, id="nested-too-deep"),
+    pytest.param(b"null", id="null"),
+    pytest.param(b"[1, 2]", id="list"),
+    pytest.param(b"{}", id="no-checkpoint"),
+    pytest.param(b'{"lease": {"fencing_token": 1}}', id="lease-without-checkpoint"),
+    pytest.param(b'{"checkpoint": null}', id="null-checkpoint"),
+    pytest.param(b'{"checkpoint": [5]}', id="list-checkpoint"),
+]
+
+
+class TestInvalidStateContent:
+    """Unreadable state is an error, not a fresh cursor, and is left as it was."""
+
+    @pytest.mark.parametrize("content", _INVALID_CONTENT)
+    @pytest.mark.parametrize(
+        "operation",
+        [
+            pytest.param(lambda store: store.load_checkpoint("test_poller"), id="load"),
+            pytest.param(lambda store: store.acquire_lease("test_poller", 60), id="acquire"),
+            pytest.param(
+                lambda store: store.commit_checkpoint("test_poller", {"cursor": 9}, "me:1"),
+                id="commit",
+            ),
+        ],
+    )
+    def test_invalid_content_is_rejected_and_not_overwritten(
+        self, operation: Callable[[BlobCheckpointStore], object], content: bytes
+    ) -> None:
+        store, container = _make_store()
+        blob = container.get_blob_client("state/test_poller.json")
+        blob.content = content
+        blob.etag = "etag-1"
+
+        with pytest.raises(StateStoreError, match="State blob for poller 'test_poller'"):
+            operation(store)
+
+        assert blob.content == content
+        assert blob.etag == "etag-1"
+
+    def test_empty_checkpoint_is_valid(self) -> None:
+        store, container = _make_store()
+        container.get_blob_client("state/test_poller.json").content = b'{"checkpoint": {}}'
+
+        assert store.load_checkpoint("test_poller") == {}
+
+    def test_unsupported_cursor_stops_the_tick_before_the_source_is_read(self) -> None:
+        store, container = _make_store()
+        expired = datetime.now(UTC) - timedelta(hours=1)
+        checkpoint: dict[str, object] = {"cursor": {"id": 5}}
+        _seed_blob(container, "test_poller", _make_state(checkpoint=checkpoint, expires_at=expired))
+        source = MagicMock()
+        handler = MagicMock()
+        runner = PollRunner(
+            name="test_poller",
+            source=source,
+            state_store=store,
+            normalizer=MagicMock(),
+            handler=lambda events: handler(events),
+        )
+
+        with pytest.raises(SerializationError, match="Unsupported cursor type"):
+            runner.tick()
+
+        source.fetch.assert_not_called()
+        handler.assert_not_called()
+        assert _read_blob_state(container, "test_poller")["checkpoint"] == checkpoint
 
 
 class TestCorruptState:
