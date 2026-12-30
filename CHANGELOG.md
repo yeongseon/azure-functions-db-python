@@ -1,6 +1,13 @@
 # Changelog
 
 All notable changes to this project will be documented in this file.
+## [0.9.4](https://github.com/yeongseon/azure-functions-db-python/compare/v0.9.3...v0.9.4) (2026-12-30)
+
+
+### Bug Fixes
+
+* **state:** raise StateStoreError for invalid checkpoint content ([#631](https://github.com/yeongseon/azure-functions-db-python/issues/631)) ([7a68c12](https://github.com/yeongseon/azure-functions-db-python/commit/7a68c1251a51d3c27d1bf642a68ab24e40aa217d))
+
 ## [0.9.3](https://github.com/yeongseon/azure-functions-db-python/compare/v0.9.2...v0.9.3) (2026-12-25)
 
 
