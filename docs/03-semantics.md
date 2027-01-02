@@ -167,6 +167,57 @@ Semantics:
 - Retries always sleep synchronously via a swappable `_sleep` hook (defaults to `time.sleep`); tests inject a fake to run in virtual time.
 
 > **Retry vs. reprocessing:** In-tick retries occur within the current lease and do not re-read from the source. Cross-tick reprocessing (Case A / E / F in § 12) still applies when the tick ultimately fails or the process crashes.
+### 8.2 Calculate backoff without sleeping
+
+Use the publicly exported `RetryPolicy` to calculate the delay schedule locally,
+without running a poller or waiting. For example, with four retries, a base delay
+of one second, exponential base two, and a four-second cap:
+
+```python
+from azure_functions_db import RetryPolicy
+
+policy = RetryPolicy(
+    max_retries=4,
+    base_delay_seconds=1.0,
+    max_delay_seconds=4.0,
+    exponential_base=2.0,
+)
+print(f"Maximum handler attempts: {policy.max_retries + 1}")
+for attempt in range(policy.max_retries):
+    delay = policy.delay_for_attempt(attempt)
+    print(f"Retry {attempt + 1}: {delay:.1f} seconds")
+
+try:
+    RetryPolicy(base_delay_seconds=2.0, max_delay_seconds=1.0)
+except ValueError as exc:
+    print(f"Invalid policy: {exc}")
+```
+
+Output:
+
+```text
+Maximum handler attempts: 5
+Retry 1: 1.0 seconds
+Retry 2: 2.0 seconds
+Retry 3: 4.0 seconds
+Retry 4: 4.0 seconds
+Invalid policy: max_delay_seconds must be >= base_delay_seconds
+```
+
+Retry delays are zero-indexed: the first retry uses
+`delay_for_attempt(0)`. The runner allows the initial attempt plus at most
+`max_retries` additional attempts. It waits only when another retry remains,
+and stops on success. A zero retry count means one handler attempt and no retry
+delay. The delay method calculates and caps the delay; the runner enforces the
+retry count.
+
+This is a calculation example, not a simulated Azure invocation or a change to
+checkpoint semantics. Backoff bounds the delay between retries; it does not
+make delivery exactly-once. A handler can perform a side effect before it fails,
+and the same batch can be attempted again within the tick or replayed after a
+crash or failed checkpoint commit. Delivery remains at-least-once, subject to the
+source preconditions above; handlers must be idempotent.
+
 ## 9. Lease Semantics
 
 A lease is the "write authority for the current poller execution."
