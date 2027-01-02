@@ -18,6 +18,10 @@ databases. It detects new and changed rows by tracking a cursor column.
     Duplicates may occur during crashes or lease transitions. Handlers must
     be idempotent.
 
+For optional in-tick handler retries, see
+[Calculate backoff without sleeping](../03-semantics.md#82-calculate-backoff-without-sleeping).
+Retry backoff does not change the at-least-once delivery guarantee.
+
 ## Basic Example
 
 ```python

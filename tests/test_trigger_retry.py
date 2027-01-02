@@ -1,3 +1,7 @@
+from pathlib import Path
+import re
+import time
+
 import pytest
 
 from azure_functions_db.trigger.retry import RetryPolicy
@@ -57,3 +61,38 @@ class TestRetryPolicy:
         policy = RetryPolicy()
         with pytest.raises(AttributeError):
             policy.max_retries = 10  # type: ignore[misc]
+
+
+def test_documented_backoff_example_runs_without_sleeping(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Execute the user guide's calculation, not a second implementation."""
+    docs = Path(__file__).resolve().parents[1] / "docs"
+    guide = docs / "03-semantics.md"
+    heading = "### 8.2 Calculate backoff without sleeping"
+    guide_text = guide.read_text()
+    assert heading in guide_text
+    section = guide_text.split(heading, 1)[1]
+    section = section.split("\n## 9.", 1)[0]
+    blocks = re.findall(r"```python\n(.*?)```", section, re.S)
+    assert len(blocks) == 1
+
+    def unexpected_sleep(seconds: float) -> None:
+        pytest.fail(f"the calculation must not sleep ({seconds}s)")
+
+    monkeypatch.setattr(time, "sleep", unexpected_sleep)
+    exec(compile(blocks[0], str(guide), "exec"), {})
+    expected = [
+        "Maximum handler attempts: 5",
+        "Retry 1: 1.0 seconds",
+        "Retry 2: 2.0 seconds",
+        "Retry 3: 4.0 seconds",
+        "Retry 4: 4.0 seconds",
+        "Invalid policy: max_delay_seconds must be >= base_delay_seconds",
+    ]
+    assert capsys.readouterr().out.splitlines() == expected
+    output = re.findall(r"```text\n(.*?)```", section, re.S)
+    assert len(output) == 1
+    assert output[0].splitlines() == expected
+    trigger_guide = (docs / "examples" / "trigger.md").read_text()
+    assert "../03-semantics.md#82-calculate-backoff-without-sleeping" in trigger_guide
